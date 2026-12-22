@@ -95,8 +95,10 @@ class IndonesianTextPreprocessor:
 
     @staticmethod
     def clean_text(text: str) -> str:
-        # Remove URLs and punctuation while preserving letters, digits, and spaces
+        # Remove URLs first, then normalize symbol-containing abbreviations before stripping punctuation
         text = re.sub(r"https?://\S+|www\.\S+", " ", text)
+        text = re.sub(r"(?<!\w)u/(?=\s|$)", " untuk ", text)
+        text = re.sub(r"\be-ktp\b", "ktp", text)
         text = re.sub(r"[^a-z0-9\s]", " ", text)
         text = re.sub(r"\s+", " ", text).strip()
         return text

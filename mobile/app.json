@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "id.samsatsumber.chatbot",
+      "softwareKeyboardLayoutMode": "resize",
       "permissions": [
         "android.permission.RECORD_AUDIO"
       ],

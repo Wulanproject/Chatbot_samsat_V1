@@ -1,11 +1,19 @@
 """Pydantic request and response schemas for the Chatbot API."""
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=500, description="Pesan pertanyaan dari pengguna")
+
+    @field_validator("message")
+    @classmethod
+    def validate_non_empty_message(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Pesan tidak boleh kosong.")
+        return stripped
 
 
 class PreprocessingDetail(BaseModel):
@@ -54,4 +62,5 @@ class HealthResponse(BaseModel):
     status: str
     service: str
     model_loaded: bool
+    model_stale: bool = False
     model_metrics: Optional[Dict[str, Any]] = None

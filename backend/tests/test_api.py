@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import os
 import sys
 import tempfile
 import unittest
@@ -12,10 +13,12 @@ from unittest.mock import patch
 
 import httpx
 
+os.environ["TESTING"] = "1"
+
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from app.main import app
+from app.main import MAX_AUDIO_BYTES, app
 from app.nlp.speech import SpeechUnrecognizedError, convert_to_pcm_wav
 
 
@@ -36,6 +39,7 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
         data = resp.json()
         self.assertEqual(data["status"], "ok")
         self.assertTrue(data["model_loaded"])
+        self.assertFalse(data["model_stale"])
 
     async def test_intents_and_metrics_endpoints(self) -> None:
         intents_resp = await self.client.get("/api/intents")
@@ -55,6 +59,70 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
         data = resp.json()
         self.assertIn("panjang", data["stemmed_tokens"])
         self.assertIn("pelat", data["stemmed_tokens"])
+
+    async def test_slang_trap_phrases_preserved(self) -> None:
+        # 1. "jatuh tempo" must NOT become "hilang tempo"
+        p1 = (
+            await self.client.post(
+                "/api/preprocess",
+                json={"message": "bayar pajak sebelum jatuh tempo"},
+            )
+        ).json()
+        self.assertNotIn("hilang", p1["stemmed_tokens"])
+        self.assertIn("jatuh", p1["stemmed_tokens"])
+
+        c1 = (
+            await self.client.post(
+                "/api/chat",
+                json={"message": "apakah pajak bisa dibayar sebelum jatuh tempo"},
+            )
+        ).json()
+        self.assertEqual(c1["intent"], "cek_pajak_dan_biaya")
+
+        # 2. "lewat hp" must NOT become "lewat nomor"
+        p2 = (
+            await self.client.post(
+                "/api/preprocess",
+                json={"message": "cara cek pajak lewat hp"},
+            )
+        ).json()
+        self.assertNotIn("nomor", p2["stemmed_tokens"])
+        self.assertIn("hp", p2["stemmed_tokens"])
+
+        c2 = (
+            await self.client.post(
+                "/api/chat",
+                json={"message": "cara cek tagihan pajak lewat hp"},
+            )
+        ).json()
+        self.assertEqual(c2["intent"], "cek_pajak_dan_biaya")
+
+        c3 = (
+            await self.client.post(
+                "/api/chat",
+                json={"message": "cara bayar pajak motor online lewat hp"},
+            )
+        ).json()
+        self.assertEqual(c3["intent"], "bayar_pajak_online")
+
+        # 3. "u/ e-ktp" must normalize properly before punctuation stripping
+        p3 = (
+            await self.client.post(
+                "/api/preprocess",
+                json={"message": "syarat u/ e-ktp pemilik"},
+            )
+        ).json()
+        self.assertIn("untuk", p3["normalized"].split())
+        self.assertIn("ktp", p3["normalized"].split())
+
+        # 4. "antrean panjang" must NOT turn into "perpanjangan"
+        p4 = (
+            await self.client.post(
+                "/api/preprocess",
+                json={"message": "apakah antrean panjang di loket"},
+            )
+        ).json()
+        self.assertNotIn("perpanjangan", p4["normalized"].split())
 
     async def test_five_core_samsat_services(self) -> None:
         cases = [
@@ -93,6 +161,20 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
                 body = resp.json()
                 self.assertEqual(body["intent"], expected_intent)
                 self.assertFalse(body["is_fallback"])
+
+    async def test_input_validation_edge_cases(self) -> None:
+        # Whitespace-only message -> 422
+        r_ws = await self.client.post("/api/chat", json={"message": "   \n\t  "})
+        self.assertEqual(r_ws.status_code, 422)
+
+        # Too long message (> 500 chars) -> 422
+        r_long = await self.client.post("/api/chat", json={"message": "a" * 501})
+        self.assertEqual(r_long.status_code, 422)
+
+        # Punctuation / emoji only -> fallback
+        r_sym = await self.client.post("/api/chat", json={"message": "!!! ??? 😊"})
+        self.assertEqual(r_sym.status_code, 200)
+        self.assertTrue(r_sym.json()["is_fallback"])
 
     async def test_voice_chat_endpoint(self) -> None:
         buf = io.BytesIO()
@@ -134,15 +216,27 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(err_resp.status_code, 422)
 
-    async def test_out_of_scope_fallback(self) -> None:
-        resp = await self.client.post(
-            "/api/chat",
-            json={"message": "siapa pemenang piala dunia sepakbola kemarin"},
+        # Oversized audio -> 413
+        oversized = b"\x00" * (MAX_AUDIO_BYTES + 1)
+        big_resp = await self.client.post(
+            "/api/voice-chat",
+            files={"audio": ("big.m4a", oversized, "audio/mp4")},
         )
-        self.assertEqual(resp.status_code, 200)
-        body = resp.json()
-        self.assertEqual(body["intent"], "fallback")
-        self.assertTrue(body["is_fallback"])
+        self.assertEqual(big_resp.status_code, 413)
+
+    async def test_out_of_scope_fallback(self) -> None:
+        oos_cases = [
+            "siapa pemenang piala dunia sepakbola kemarin",
+            "resep membuat nasi goreng spesial enak",
+            "cara membuat sim c baru di polres",
+        ]
+        for query in oos_cases:
+            with self.subTest(query=query):
+                resp = await self.client.post("/api/chat", json={"message": query})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["intent"], "fallback")
+                self.assertTrue(body["is_fallback"])
 
 
 if __name__ == "__main__":

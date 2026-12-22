@@ -11,6 +11,7 @@ interface HeaderProps {
   onToggleAutoSpeak: () => void;
   onOpenSettings: () => void;
   onResetChat: () => void;
+  onRetryConnection: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -21,6 +22,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleAutoSpeak,
   onOpenSettings,
   onResetChat,
+  onRetryConnection,
 }) => {
   return (
     <View style={styles.container}>
@@ -32,7 +34,12 @@ export const Header: React.FC<HeaderProps> = ({
           <Text style={styles.title} numberOfLines={1}>
             Samsat Sumber Cirebon
           </Text>
-          <View style={styles.statusRow}>
+          <TouchableOpacity
+            style={styles.statusRow}
+            onPress={onRetryConnection}
+            activeOpacity={0.7}
+            accessibilityLabel="Periksa ulang koneksi server backend"
+          >
             <View
               style={[
                 styles.dot,
@@ -42,9 +49,9 @@ export const Header: React.FC<HeaderProps> = ({
             <Text style={styles.subtitle}>
               {isConnected
                 ? 'Online • Siap Membantu'
-                : 'Offline • Cek URL Server'}
+                : 'Offline • Ketuk untuk coba lagi'}
             </Text>
-          </View>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -152,6 +159,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: 2,
+    alignSelf: 'flex-start',
   },
   dot: {
     width: 8,

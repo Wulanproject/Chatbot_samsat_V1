@@ -5,6 +5,16 @@ import {
   VoiceChatApiResponse,
 } from '../types/chat';
 
+export class ApiHttpError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+  }
+}
+
 export const getDefaultBaseUrl = (): string => {
   if (Platform.OS === 'web') {
     const win = globalThis as unknown as {
@@ -25,12 +35,45 @@ export const getDefaultBaseUrl = (): string => {
   return 'http://localhost:8000';
 };
 
+export function normalizeServerUrl(raw: string): { url: string | null; error?: string } {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return { url: null, error: 'Alamat server tidak boleh kosong.' };
+  }
+
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `http://${trimmed}`;
+
+  try {
+    const parsed = new URL(withProtocol);
+    if (!parsed.hostname) {
+      return { url: null, error: 'Format alamat server tidak valid.' };
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { url: null, error: 'Gunakan protokol http:// atau https://.' };
+    }
+    return { url: withProtocol.replace(/\/+$/, '') };
+  } catch {
+    return {
+      url: null,
+      error: 'Format URL tidak valid. Contoh: http://192.168.1.10:8000',
+    };
+  }
+}
+
 async function extractErrorDetail(res: Response): Promise<string> {
   const errText = await res.text();
   try {
-    const parsed = JSON.parse(errText) as { detail?: string };
-    if (parsed.detail) {
+    const parsed = JSON.parse(errText) as { detail?: unknown };
+    if (typeof parsed.detail === 'string' && parsed.detail.trim()) {
       return parsed.detail;
+    }
+    if (Array.isArray(parsed.detail) && parsed.detail.length > 0) {
+      const first = parsed.detail[0] as { msg?: string };
+      if (first?.msg) {
+        return first.msg;
+      }
     }
   } catch {
     // Abaikan jika bukan JSON
@@ -49,7 +92,8 @@ export async function checkBackendHealth(baseUrl: string): Promise<HealthApiResp
       signal: controller.signal,
     });
     if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+      const detail = await extractErrorDetail(res);
+      throw new ApiHttpError(res.status, detail);
     }
     return (await res.json()) as HealthApiResponse;
   } finally {
@@ -77,7 +121,7 @@ export async function sendChatMessage(
 
     if (!res.ok) {
       const detail = await extractErrorDetail(res);
-      throw new Error(detail);
+      throw new ApiHttpError(res.status, detail);
     }
 
     return (await res.json()) as ChatApiResponse;
@@ -92,7 +136,7 @@ export async function sendVoiceChat(
 ): Promise<VoiceChatApiResponse> {
   const cleanUrl = baseUrl.replace(/\/+$/, '');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), 25000);
 
   const cleanUri = audioUri.split('?')[0];
   const extMatch = /\.([a-z0-9]+)$/i.exec(cleanUri);
@@ -123,7 +167,7 @@ export async function sendVoiceChat(
 
     if (!res.ok) {
       const detail = await extractErrorDetail(res);
-      throw new Error(detail);
+      throw new ApiHttpError(res.status, detail);
     }
 
     return (await res.json()) as VoiceChatApiResponse;

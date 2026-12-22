@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as Speech from 'expo-speech';
 
@@ -19,6 +19,28 @@ function sanitizeSpeechText(raw: string): string {
 
 export function useTextToSpeech() {
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const webVoicesRef = useRef<SpeechSynthesisVoice[]>([]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const win = globalThis as unknown as {
+      speechSynthesis?: SpeechSynthesis;
+    };
+    const synth = win.speechSynthesis;
+    if (!synth) return;
+
+    const loadVoices = () => {
+      webVoicesRef.current = synth.getVoices();
+    };
+    loadVoices();
+
+    const prevHandler = synth.onvoiceschanged;
+    synth.onvoiceschanged = loadVoices;
+
+    return () => {
+      synth.onvoiceschanged = prevHandler ?? null;
+    };
+  }, []);
 
   const stop = useCallback(() => {
     if (Platform.OS === 'web') {
@@ -65,7 +87,10 @@ export function useTextToSpeech() {
         utterance.lang = 'id-ID';
         utterance.rate = 1.0;
 
-        const voices = win.speechSynthesis.getVoices();
+        const voices =
+          webVoicesRef.current.length > 0
+            ? webVoicesRef.current
+            : win.speechSynthesis.getVoices();
         const idVoice = voices.find((v) =>
           v.lang.toLowerCase().startsWith('id')
         );

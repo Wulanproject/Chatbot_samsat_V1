@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { ChatMessage } from '../types/chat';
@@ -12,6 +12,13 @@ interface ChatBubbleProps {
   isSpeaking?: boolean;
   onToggleSpeak?: (messageId: string, text: string) => void;
 }
+
+const CLICKABLE_MENU_INTENTS = new Set([
+  'salam',
+  'menu_layanan',
+  'fallback',
+  'info_cek_fisik',
+]);
 
 const SERVICE_LINK_RULES: { match: RegExp; query: string }[] = [
   { match: /pajak tahunan/i, query: 'Apa syarat pajak tahunan?' },
@@ -27,10 +34,22 @@ const SERVICE_LINK_RULES: { match: RegExp; query: string }[] = [
   { match: /mutasi keluar/i, query: 'Apa syarat mutasi keluar kendaraan?' },
 ];
 
-function matchClickableService(line: string): { label: string; query: string } | null {
+const WHATSAPP_NUMBER = '0811-2230-1818';
+const WHATSAPP_URL = 'https://wa.me/6281122301818';
+
+function matchClickableService(
+  line: string,
+  allowServiceLinks: boolean
+): { label: string; query: string } | null {
+  if (!allowServiceLinks) {
+    return null;
+  }
   const trimmed = line.trim();
-  // Hanya ubah baris daftar menu layanan (awalan • atau 1.-5.), bukan baris rincian dokumen persyaratan
+  // Hanya ubah baris daftar menu layanan singkat (awalan • atau 1.-5.), bukan paragraf penjelasan
   if (!/^(?:•|[1-5]\.)\s+/.test(trimmed)) {
+    return null;
+  }
+  if (trimmed.length > 95 || /:\s/.test(trimmed)) {
     return null;
   }
   if (/\b(asli|fotokopi|ktp|bpkb|kuitansi|kwitansi|sktlk|skkp|map)\b/i.test(trimmed)) {
@@ -49,16 +68,40 @@ function matchClickableService(line: string): { label: string; query: string } |
 }
 
 /**
- * Merender teks markdown sederhana (**bold** dan *italic*) agar persyaratan mudah dibaca.
+ * Merender teks markdown sederhana (**bold**, *italic*, dan `code`) serta tautan WhatsApp resmi.
  */
 const FormattedText: React.FC<{ text: string; isUser: boolean }> = ({
   text,
   isUser,
 }) => {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return (
     <Text style={[styles.messageText, isUser ? styles.userText : styles.botText]}>
       {parts.map((part, idx) => {
+        if (part.startsWith('`') && part.endsWith('`')) {
+          const codeText = part.slice(1, -1);
+          if (codeText === WHATSAPP_NUMBER) {
+            return (
+              <Text
+                key={idx}
+                style={[styles.codeText, styles.linkText]}
+                onPress={() => {
+                  void Linking.openURL(WHATSAPP_URL);
+                }}
+              >
+                {codeText}
+              </Text>
+            );
+          }
+          return (
+            <Text
+              key={idx}
+              style={[styles.codeText, isUser && styles.userCodeText]}
+            >
+              {codeText}
+            </Text>
+          );
+        }
         if (part.startsWith('**') && part.endsWith('**')) {
           return (
             <Text key={idx} style={{ fontWeight: '700' }}>
@@ -81,10 +124,11 @@ const FormattedText: React.FC<{ text: string; isUser: boolean }> = ({
 
 const BotRichContent: React.FC<{
   text: string;
+  allowServiceLinks: boolean;
   onSelectQuery?: (query: string) => void;
   disabled?: boolean;
-}> = ({ text, onSelectQuery, disabled }) => {
-  if (!onSelectQuery) {
+}> = ({ text, allowServiceLinks, onSelectQuery, disabled }) => {
+  if (!onSelectQuery || !allowServiceLinks) {
     return <FormattedText text={text} isUser={false} />;
   }
 
@@ -106,7 +150,7 @@ const BotRichContent: React.FC<{
   };
 
   for (const line of lines) {
-    const matched = matchClickableService(line);
+    const matched = matchClickableService(line, allowServiceLinks);
     if (matched) {
       flushText();
       blocks.push({ type: 'service', label: matched.label, query: matched.query });
@@ -148,6 +192,9 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   onToggleSpeak,
 }) => {
   const isUser = message.sender === 'user';
+  const allowServiceLinks =
+    message.id === 'welcome-1' ||
+    (message.meta !== undefined && CLICKABLE_MENU_INTENTS.has(message.meta.intent));
 
   return (
     <View style={[styles.row, isUser ? styles.rowUser : styles.rowBot]}>
@@ -163,6 +210,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
         ) : (
           <BotRichContent
             text={message.text}
+            allowServiceLinks={allowServiceLinks}
             onSelectQuery={onSelectQuery}
             disabled={disabled}
           />
@@ -189,6 +237,16 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
               <Text style={styles.nlpKey}>Stemming Sastrawi: </Text>
               {message.meta.preprocessing.final_text || '-'}
             </Text>
+            {message.meta.top_predictions.length > 0 && (
+              <View style={styles.topPredBox}>
+                <Text style={styles.nlpKey}>Top-3 Prediksi SVM:</Text>
+                {message.meta.top_predictions.map((pred, idx) => (
+                  <Text key={`${pred.intent}-${idx}`} style={styles.topPredLine}>
+                    {idx + 1}. {pred.intent} — {(pred.confidence * 100).toFixed(1)}%
+                  </Text>
+                ))}
+              </View>
+            )}
           </View>
         )}
 
@@ -329,6 +387,25 @@ const styles = StyleSheet.create({
   botText: {
     color: COLORS.textPrimary,
   },
+  codeText: {
+    fontFamily: Platform.select({
+      ios: 'Menlo',
+      android: 'monospace',
+      default: 'monospace',
+    }),
+    fontSize: 13,
+    backgroundColor: '#F1F5F9',
+    color: COLORS.primaryDark,
+  },
+  userCodeText: {
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    color: '#FFFFFF',
+  },
+  linkText: {
+    color: '#0369A1',
+    textDecorationLine: 'underline',
+    fontWeight: '700',
+  },
   nlpBox: {
     marginTop: 10,
     padding: 9,
@@ -351,6 +428,19 @@ const styles = StyleSheet.create({
   nlpKey: {
     fontWeight: '700',
     color: COLORS.textPrimary,
+    fontSize: 11.2,
+  },
+  topPredBox: {
+    marginTop: 5,
+    paddingTop: 5,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+  },
+  topPredLine: {
+    fontSize: 10.8,
+    color: COLORS.textSecondary,
+    lineHeight: 15,
+    paddingLeft: 4,
   },
   footerRow: {
     flexDirection: 'row',
@@ -358,6 +448,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 6,
     gap: 8,
+    flexWrap: 'wrap',
   },
   intentPill: {
     backgroundColor: COLORS.primaryLight,

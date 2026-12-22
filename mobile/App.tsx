@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TextInputKeyPressEvent,
   TouchableOpacity,
   useWindowDimensions,
   View,
@@ -20,13 +21,18 @@ import { Header } from './src/components/Header';
 import { QuickActions } from './src/components/QuickActions';
 import { ServerConfigModal } from './src/components/ServerConfigModal';
 import {
+  ApiHttpError,
   checkBackendHealth,
   getDefaultBaseUrl,
   sendChatMessage,
   sendVoiceChat,
 } from './src/services/api';
-import { useVoiceInput } from './src/hooks/useVoiceInput';
+import {
+  MAX_RECORDING_SECONDS,
+  useVoiceInput,
+} from './src/hooks/useVoiceInput';
 import { useTextToSpeech } from './src/hooks/useTextToSpeech';
+import { loadSettings, saveSettings } from './src/utils/storage';
 import { COLORS } from './src/theme/colors';
 import { ChatApiResponse, ChatMessage } from './src/types/chat';
 
@@ -36,6 +42,12 @@ function formatTime(): string {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function createWelcomeMessage(): ChatMessage {
@@ -60,6 +72,7 @@ function MainChatScreen() {
   const isDesktopWebPreview = Platform.OS === 'web' && width >= 520;
 
   const [baseUrl, setBaseUrl] = useState<string>(getDefaultBaseUrl());
+  const [settingsLoaded, setSettingsLoaded] = useState<boolean>(false);
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [messages, setMessages] = useState<ChatMessage[]>([createWelcomeMessage()]);
   const [inputText, setInputText] = useState<string>('');
@@ -72,35 +85,47 @@ function MainChatScreen() {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
+  const msgCounterRef = useRef<number>(1);
   const { speakingMessageId, speak, stop: stopSpeaking } = useTextToSpeech();
 
-  const buildBotMessage = useCallback((res: ChatApiResponse): ChatMessage => {
-    return {
-      id: `bot-${Date.now()}`,
-      sender: 'bot',
-      text: res.reply,
-      timestamp: formatTime(),
-      meta: {
-        intent: res.intent,
-        label: res.label,
-        confidence: res.confidence,
-        is_fallback: res.is_fallback,
-        top_predictions: res.top_predictions,
-        preprocessing: res.preprocessing,
-      },
-    };
+  const nextId = useCallback((prefix: string): string => {
+    msgCounterRef.current += 1;
+    return `${prefix}-${Date.now()}-${msgCounterRef.current}`;
   }, []);
 
-  const appendErrorMessage = useCallback((errorText: string) => {
-    const errMsg: ChatMessage = {
-      id: `err-${Date.now()}`,
-      sender: 'bot',
-      isError: true,
-      timestamp: formatTime(),
-      text: errorText,
-    };
-    setMessages((prev) => [...prev, errMsg]);
-  }, []);
+  const buildBotMessage = useCallback(
+    (res: ChatApiResponse): ChatMessage => {
+      return {
+        id: nextId('bot'),
+        sender: 'bot',
+        text: res.reply,
+        timestamp: formatTime(),
+        meta: {
+          intent: res.intent,
+          label: res.label,
+          confidence: res.confidence,
+          is_fallback: res.is_fallback,
+          top_predictions: res.top_predictions,
+          preprocessing: res.preprocessing,
+        },
+      };
+    },
+    [nextId]
+  );
+
+  const appendErrorMessage = useCallback(
+    (errorText: string) => {
+      const errMsg: ChatMessage = {
+        id: nextId('err'),
+        sender: 'bot',
+        isError: true,
+        timestamp: formatTime(),
+        text: errorText,
+      };
+      setMessages((prev) => [...prev, errMsg]);
+    },
+    [nextId]
+  );
 
   const verifyConnection = useCallback(async (targetUrl: string) => {
     try {
@@ -112,8 +137,30 @@ function MainChatScreen() {
   }, []);
 
   useEffect(() => {
-    verifyConnection(baseUrl);
-  }, [baseUrl, verifyConnection]);
+    let active = true;
+    void (async () => {
+      const saved = await loadSettings();
+      if (!active) return;
+      if (saved.baseUrl) {
+        setBaseUrl(saved.baseUrl);
+      }
+      if (typeof saved.autoSpeak === 'boolean') {
+        setAutoSpeak(saved.autoSpeak);
+      }
+      if (typeof saved.showNlpDebug === 'boolean') {
+        setShowNlpDebug(saved.showNlpDebug);
+      }
+      setSettingsLoaded(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    void verifyConnection(baseUrl);
+  }, [baseUrl, settingsLoaded, verifyConnection]);
 
   const handleSend = useCallback(
     async (customText?: string, isVoice = false) => {
@@ -125,7 +172,7 @@ function MainChatScreen() {
       }
 
       const userMsg: ChatMessage = {
-        id: `user-${Date.now()}`,
+        id: nextId('user'),
         sender: 'user',
         text: query,
         timestamp: formatTime(),
@@ -144,17 +191,33 @@ function MainChatScreen() {
         if (autoSpeak) {
           speak(botMsg.id, botMsg.text);
         }
-      } catch {
-        setIsConnected(false);
-        appendErrorMessage(
-          `Tidak dapat terhubung ke server backend (**${baseUrl}**).\n\n` +
-            'Pastikan backend FastAPI sudah dijalankan (`python run.py`) dan sesuaikan alamat IP melalui tombol Pengaturan (ikon roda gigi di kanan atas).'
-        );
+      } catch (err) {
+        if (err instanceof ApiHttpError) {
+          setIsConnected(true);
+          appendErrorMessage(
+            `Terjadi kesalahan dari server (**HTTP ${err.status}**): ${err.message}`
+          );
+        } else {
+          setIsConnected(false);
+          appendErrorMessage(
+            `Tidak dapat terhubung ke server backend (**${baseUrl}**).\n\n` +
+              'Pastikan backend FastAPI sudah dijalankan (`python run.py`) dan sesuaikan alamat IP melalui tombol Pengaturan (ikon roda gigi di kanan atas).'
+          );
+        }
       } finally {
         setIsLoading(false);
       }
     },
-    [appendErrorMessage, autoSpeak, baseUrl, buildBotMessage, inputText, isLoading, speak]
+    [
+      appendErrorMessage,
+      autoSpeak,
+      baseUrl,
+      buildBotMessage,
+      inputText,
+      isLoading,
+      nextId,
+      speak,
+    ]
   );
 
   const handleVoiceAudio = useCallback(
@@ -167,7 +230,7 @@ function MainChatScreen() {
         const res = await sendVoiceChat(baseUrl, audioUri);
         setIsConnected(true);
         const userMsg: ChatMessage = {
-          id: `user-${Date.now()}`,
+          id: nextId('user'),
           sender: 'user',
           text: res.transcript,
           timestamp: formatTime(),
@@ -179,30 +242,51 @@ function MainChatScreen() {
           speak(botMsg.id, botMsg.text);
         }
       } catch (err) {
-        const msg =
-          err instanceof Error && err.message
-            ? err.message
-            : `Gagal memproses suara melalui server (**${baseUrl}**).`;
-        appendErrorMessage(msg);
+        if (err instanceof ApiHttpError) {
+          setIsConnected(true);
+          appendErrorMessage(err.message);
+        } else {
+          setIsConnected(false);
+          appendErrorMessage(
+            `Tidak dapat terhubung ke server backend (**${baseUrl}**) saat memproses rekaman suara.\n\n` +
+              'Pastikan backend FastAPI berjalan dan koneksi jaringan stabil.'
+          );
+        }
       } finally {
         setIsLoading(false);
       }
     },
-    [appendErrorMessage, autoSpeak, baseUrl, buildBotMessage, isLoading, speak]
+    [
+      appendErrorMessage,
+      autoSpeak,
+      baseUrl,
+      buildBotMessage,
+      isLoading,
+      nextId,
+      speak,
+    ]
   );
 
-  const { isListening, toggleVoice } = useVoiceInput({
-    onInterimText: (text) => setInputText(text),
-    onFinalText: (text) => {
-      void handleSend(text, true);
-    },
-    onAudioRecorded: (uri) => {
-      void handleVoiceAudio(uri);
-    },
-    onError: (msg) => {
-      appendErrorMessage(msg);
-    },
-  });
+  const { isListening, recordingSeconds, toggleVoice, cancelVoice } =
+    useVoiceInput({
+      onInterimText: (text) => setInputText(text),
+      onFinalText: (text) => {
+        void handleSend(text, true);
+      },
+      onAudioRecorded: (uri) => {
+        void handleVoiceAudio(uri);
+      },
+      onError: (msg) => {
+        appendErrorMessage(msg);
+      },
+    });
+
+  const handleMicPress = () => {
+    if (!isListening) {
+      stopSpeaking();
+    }
+    void toggleVoice();
+  };
 
   const handleReset = () => {
     stopSpeaking();
@@ -215,8 +299,29 @@ function MainChatScreen() {
       if (!next) {
         stopSpeaking();
       }
+      void saveSettings({ autoSpeak: next });
       return next;
     });
+  };
+
+  const handleToggleNlpDebug = () => {
+    setShowNlpDebug((prev) => {
+      const next = !prev;
+      void saveSettings({ showNlpDebug: next });
+      return next;
+    });
+  };
+
+  const handleKeyPress = (event: TextInputKeyPressEvent) => {
+    if (Platform.OS !== 'web') return;
+    const native = event.nativeEvent as TextInputKeyPressEvent['nativeEvent'] & {
+      shiftKey?: boolean;
+    };
+    if (native.key === 'Enter' && !native.shiftKey) {
+      const maybePrevent = event as unknown as { preventDefault?: () => void };
+      maybePrevent.preventDefault?.();
+      void handleSend();
+    }
   };
 
   const appContent = (
@@ -227,10 +332,13 @@ function MainChatScreen() {
         isConnected={isConnected}
         showNlpDebug={showNlpDebug}
         autoSpeak={autoSpeak}
-        onToggleNlpDebug={() => setShowNlpDebug((prev) => !prev)}
+        onToggleNlpDebug={handleToggleNlpDebug}
         onToggleAutoSpeak={handleToggleAutoSpeak}
         onOpenSettings={() => setSettingsOpen(true)}
         onResetChat={handleReset}
+        onRetryConnection={() => {
+          void verifyConnection(baseUrl);
+        }}
       />
 
       <KeyboardAvoidingView
@@ -246,7 +354,9 @@ function MainChatScreen() {
             <ChatBubble
               message={item}
               showNlpDebug={showNlpDebug}
-              onSelectQuery={(q) => handleSend(q)}
+              onSelectQuery={(q) => {
+                void handleSend(q);
+              }}
               disabled={isLoading}
               isSpeaking={speakingMessageId === item.id}
               onToggleSpeak={(id, txt) => speak(id, txt)}
@@ -274,13 +384,26 @@ function MainChatScreen() {
             <Text style={styles.listeningText}>
               {Platform.OS === 'web'
                 ? 'Mendengarkan suara Anda... Silakan berbicara.'
-                : 'Merekam suara... Ketuk tombol merah untuk mengirim.'}
+                : `Merekam ${formatDuration(recordingSeconds)} / ${formatDuration(
+                    MAX_RECORDING_SECONDS
+                  )} — ketuk merah untuk kirim.`}
             </Text>
+            <TouchableOpacity
+              style={styles.cancelVoiceBtn}
+              onPress={() => {
+                void cancelVoice();
+              }}
+              accessibilityLabel="Batalkan rekaman suara"
+            >
+              <Text style={styles.cancelVoiceText}>Batal</Text>
+            </TouchableOpacity>
           </View>
         )}
 
         <QuickActions
-          onSelectQuery={(q) => handleSend(q)}
+          onSelectQuery={(q) => {
+            void handleSend(q);
+          }}
           disabled={isLoading || isListening}
         />
 
@@ -296,9 +419,12 @@ function MainChatScreen() {
             }
             placeholderTextColor={COLORS.textMuted}
             multiline
-            maxLength={400}
+            maxLength={500}
             editable={!isListening}
-            onSubmitEditing={() => handleSend()}
+            onKeyPress={handleKeyPress}
+            onSubmitEditing={() => {
+              void handleSend();
+            }}
           />
           <TouchableOpacity
             style={[
@@ -306,9 +432,7 @@ function MainChatScreen() {
               isListening && styles.micBtnActive,
               isLoading && styles.sendBtnDisabled,
             ]}
-            onPress={() => {
-              void toggleVoice();
-            }}
+            onPress={handleMicPress}
             disabled={isLoading}
             accessibilityLabel={
               isListening ? 'Hentikan rekaman suara' : 'Tanya dengan suara'
@@ -326,7 +450,9 @@ function MainChatScreen() {
               (!inputText.trim() || isLoading || isListening) &&
                 styles.sendBtnDisabled,
             ]}
-            onPress={() => handleSend()}
+            onPress={() => {
+              void handleSend();
+            }}
             disabled={!inputText.trim() || isLoading || isListening}
             accessibilityLabel="Kirim pertanyaan"
           >
@@ -341,8 +467,9 @@ function MainChatScreen() {
         onClose={() => setSettingsOpen(false)}
         onSave={(newUrl) => {
           setBaseUrl(newUrl);
+          void saveSettings({ baseUrl: newUrl });
           setSettingsOpen(false);
-          verifyConnection(newUrl);
+          void verifyConnection(newUrl);
         }}
       />
     </SafeAreaView>
@@ -471,6 +598,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: COLORS.danger,
     flex: 1,
+  },
+  cancelVoiceBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  cancelVoiceText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: COLORS.danger,
   },
   inputBar: {
     flexDirection: 'row',

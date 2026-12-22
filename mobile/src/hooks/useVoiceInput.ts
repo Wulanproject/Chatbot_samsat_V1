@@ -7,6 +7,8 @@ import {
   useAudioRecorder,
 } from 'expo-audio';
 
+export const MAX_RECORDING_SECONDS = 30;
+
 interface BrowserSpeechRecognition {
   lang: string;
   interimResults: boolean;
@@ -17,6 +19,7 @@ interface BrowserSpeechRecognition {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 }
 
 interface BrowserSpeechResultEvent {
@@ -40,15 +43,29 @@ export function useVoiceInput({
   onError,
 }: UseVoiceInputOptions) {
   const [isListening, setIsListening] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
 
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const finalTranscriptRef = useRef<string>('');
   const manualStopRef = useRef<boolean>(false);
+  const cancelledRef = useRef<boolean>(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const clearTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setRecordingSeconds(0);
+  }, []);
 
   useEffect(() => {
     return () => {
+      clearTimer();
+      cancelledRef.current = true;
       try {
+        recognitionRef.current?.abort?.();
         recognitionRef.current?.stop();
       } catch {
         // Abaikan saat unmount
@@ -57,7 +74,35 @@ export function useVoiceInput({
         audioRecorder.stop().catch(() => undefined);
       }
     };
-  }, [audioRecorder]);
+  }, [audioRecorder, clearTimer]);
+
+  const stopNativeRecording = useCallback(
+    async (sendAfterStop = true) => {
+      clearTimer();
+      setIsListening(false);
+      try {
+        await audioRecorder.stop();
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        });
+        if (!sendAfterStop) {
+          return;
+        }
+        const uri = audioRecorder.uri;
+        if (!uri) {
+          onError('File rekaman suara tidak ditemukan. Silakan coba lagi.');
+          return;
+        }
+        onAudioRecorded(uri);
+      } catch {
+        if (sendAfterStop) {
+          onError('Gagal menyimpan rekaman suara.');
+        }
+      }
+    },
+    [audioRecorder, clearTimer, onAudioRecorded, onError]
+  );
 
   const startWebListening = useCallback(() => {
     const win = globalThis as unknown as {
@@ -90,8 +135,10 @@ export function useVoiceInput({
 
     finalTranscriptRef.current = '';
     manualStopRef.current = false;
+    cancelledRef.current = false;
 
     recognition.onresult = (event) => {
+      if (cancelledRef.current) return;
       let combined = '';
       let isFinal = false;
       for (let i = 0; i < event.results.length; i++) {
@@ -117,6 +164,7 @@ export function useVoiceInput({
     recognition.onerror = (event) => {
       setIsListening(false);
       recognitionRef.current = null;
+      if (cancelledRef.current) return;
       const errCode = event?.error ?? '';
       if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
         onError('Izin mikrofon ditolak. Aktifkan izin mikrofon pada browser Anda.');
@@ -131,7 +179,7 @@ export function useVoiceInput({
       setIsListening(false);
       recognitionRef.current = null;
       const leftover = finalTranscriptRef.current.trim();
-      if (!manualStopRef.current && leftover) {
+      if (!manualStopRef.current && !cancelledRef.current && leftover) {
         onInterimText('');
         onFinalText(leftover);
       }
@@ -149,11 +197,39 @@ export function useVoiceInput({
   }, [onError, onFinalText, onInterimText]);
 
   const stopWebListening = useCallback(() => {
+    manualStopRef.current = true;
+    const leftover = finalTranscriptRef.current.trim();
     if (recognitionRef.current) {
       recognitionRef.current.stop();
+      recognitionRef.current = null;
     }
     setIsListening(false);
-  }, []);
+    if (leftover && !cancelledRef.current) {
+      onInterimText('');
+      onFinalText(leftover);
+    }
+  }, [onFinalText, onInterimText]);
+
+  const cancelVoice = useCallback(async () => {
+    cancelledRef.current = true;
+    manualStopRef.current = true;
+    finalTranscriptRef.current = '';
+    onInterimText('');
+
+    if (Platform.OS === 'web') {
+      try {
+        recognitionRef.current?.abort?.();
+        recognitionRef.current?.stop();
+      } catch {
+        // Abaikan
+      }
+      recognitionRef.current = null;
+      setIsListening(false);
+      return;
+    }
+
+    await stopNativeRecording(false);
+  }, [onInterimText, stopNativeRecording]);
 
   const startNativeRecording = useCallback(async () => {
     try {
@@ -165,6 +241,7 @@ export function useVoiceInput({
         return;
       }
 
+      cancelledRef.current = false;
       await setAudioModeAsync({
         allowsRecording: true,
         playsInSilentMode: true,
@@ -173,30 +250,23 @@ export function useVoiceInput({
       await audioRecorder.prepareToRecordAsync();
       audioRecorder.record();
       setIsListening(true);
+      setRecordingSeconds(0);
+
+      let elapsed = 0;
+      clearTimer();
+      timerRef.current = setInterval(() => {
+        elapsed += 1;
+        setRecordingSeconds(elapsed);
+        if (elapsed >= MAX_RECORDING_SECONDS) {
+          void stopNativeRecording(true);
+        }
+      }, 1000);
     } catch {
+      clearTimer();
       setIsListening(false);
       onError('Gagal memulai perekaman suara di perangkat.');
     }
-  }, [audioRecorder, onError]);
-
-  const stopNativeRecording = useCallback(async () => {
-    setIsListening(false);
-    try {
-      await audioRecorder.stop();
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-      });
-      const uri = audioRecorder.uri;
-      if (!uri) {
-        onError('File rekaman suara tidak ditemukan. Silakan coba lagi.');
-        return;
-      }
-      onAudioRecorded(uri);
-    } catch {
-      onError('Gagal menyimpan rekaman suara.');
-    }
-  }, [audioRecorder, onAudioRecorded, onError]);
+  }, [audioRecorder, clearTimer, onError, stopNativeRecording]);
 
   const toggleVoice = useCallback(async () => {
     if (Platform.OS === 'web') {
@@ -209,7 +279,7 @@ export function useVoiceInput({
     }
 
     if (isListening) {
-      await stopNativeRecording();
+      await stopNativeRecording(true);
     } else {
       await startNativeRecording();
     }
@@ -223,6 +293,8 @@ export function useVoiceInput({
 
   return {
     isListening,
+    recordingSeconds,
     toggleVoice,
+    cancelVoice,
   };
 }

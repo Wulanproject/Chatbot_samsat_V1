@@ -4,6 +4,7 @@ __pycache__/
 *.egg-info/
 backend/.venv/
 .venv/
+backend/logs/
 
 # Node / Expo
 mobile/node_modules/

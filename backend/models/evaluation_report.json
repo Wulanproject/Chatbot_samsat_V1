@@ -1,34 +1,75 @@
 {
-  "method": "Stemming Sastrawi + TF-IDF (1-2 gram) + SVM (Linear, C=1.5)",
-  "total_samples": 365,
-  "train_samples": 292,
-  "test_samples": 73,
+  "method": "Stemming Sastrawi + TF-IDF Hybrid Word (1-2 gram) + Char_wb (3-5 gram) + SVM (Linear, C=1.5)",
+  "selected_scenario": "Stemming Sastrawi + Hybrid Word+Char + SVM Linear",
+  "use_char_ngrams": true,
+  "confidence_threshold": 0.35,
+  "min_vocab_coverage": 0.45,
+  "data_hash": "f96e7a9d80e108b800195f6ded7328e38365464e22fb1127a721ac9d993dec3a",
+  "raw_samples": 424,
+  "unique_samples": 412,
+  "duplicates_removed": 12,
+  "total_samples": 412,
+  "train_samples": 329,
+  "test_samples": 83,
   "total_intents": 17,
   "intent_distribution": {
     "stnk_hilang": 30,
-    "salam": 25,
-    "perpanjangan_5_tahunan": 25,
-    "balik_nama": 25,
-    "pajak_tahunan": 25,
+    "cek_pajak_dan_biaya": 30,
+    "lokasi_samsat": 27,
+    "waktu_dan_antrean": 27,
     "mutasi_keluar": 25,
-    "lokasi_samsat": 23,
-    "waktu_dan_antrean": 22,
+    "perpanjangan_5_tahunan": 25,
+    "menu_layanan": 25,
+    "pajak_tahunan": 25,
+    "info_cek_fisik": 24,
+    "balik_nama": 24,
+    "bayar_pajak_online": 24,
+    "salam": 23,
+    "jam_operasional": 23,
+    "kendala_bpkb_dan_dokumen": 23,
     "syarat_pajak_umum": 22,
-    "menu_layanan": 20,
-    "terima_kasih": 20,
     "kendala_ktp_dan_perwakilan": 20,
-    "bayar_pajak_online": 19,
-    "jam_operasional": 18,
-    "cek_pajak_dan_biaya": 17,
-    "info_cek_fisik": 16,
-    "kendala_bpkb_dan_dokumen": 13
+    "terima_kasih": 15
   },
-  "test_accuracy": 0.9315,
-  "test_precision_macro": 0.9392,
-  "test_recall_macro": 0.9196,
-  "test_f1_macro": 0.9142,
-  "cv_accuracy_mean": 0.8849,
-  "cv_accuracy_std": 0.0412,
+  "test_accuracy": 0.9277,
+  "test_precision_macro": 0.9294,
+  "test_recall_macro": 0.9235,
+  "test_f1_macro": 0.9199,
+  "cv_accuracy_mean": 0.8811,
+  "cv_accuracy_std": 0.0235,
+  "oos_rejection_rate": 0.9333,
+  "oos_evaluation": {
+    "threshold": 0.35,
+    "in_scope_accuracy_with_fallback": 0.7711,
+    "oos_rejection_rate": 0.9333,
+    "oos_rejected": 14,
+    "oos_total": 15,
+    "oos_accepted_examples": [
+      "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.45)"
+    ],
+    "sweep": [
+      {
+        "threshold": 0.35,
+        "in_scope_accuracy_with_fallback": 0.7711,
+        "oos_rejection_rate": 0.9333,
+        "oos_rejected": 14,
+        "oos_total": 15,
+        "oos_accepted_examples": [
+          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.45)"
+        ]
+      },
+      {
+        "threshold": 0.4,
+        "in_scope_accuracy_with_fallback": 0.747,
+        "oos_rejection_rate": 0.9333,
+        "oos_rejected": 14,
+        "oos_total": 15,
+        "oos_accepted_examples": [
+          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.45)"
+        ]
+      }
+    ]
+  },
   "classification_report": {
     "balik_nama": {
       "precision": 1.0,
@@ -37,52 +78,52 @@
       "support": 5.0
     },
     "bayar_pajak_online": {
-      "precision": 0.6666666666666666,
+      "precision": 0.8333333333333334,
       "recall": 1.0,
-      "f1-score": 0.8,
-      "support": 4.0
+      "f1-score": 0.9090909090909091,
+      "support": 5.0
     },
     "cek_pajak_dan_biaya": {
-      "precision": 1.0,
-      "recall": 0.3333333333333333,
-      "f1-score": 0.5,
-      "support": 3.0
+      "precision": 0.8333333333333334,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.8333333333333334,
+      "support": 6.0
     },
     "info_cek_fisik": {
-      "precision": 0.75,
+      "precision": 1.0,
       "recall": 1.0,
-      "f1-score": 0.8571428571428571,
-      "support": 3.0
+      "f1-score": 1.0,
+      "support": 5.0
     },
     "jam_operasional": {
       "precision": 1.0,
       "recall": 1.0,
       "f1-score": 1.0,
-      "support": 4.0
+      "support": 5.0
     },
     "kendala_bpkb_dan_dokumen": {
+      "precision": 0.6666666666666666,
+      "recall": 0.4,
+      "f1-score": 0.5,
+      "support": 5.0
+    },
+    "kendala_ktp_dan_perwakilan": {
       "precision": 1.0,
       "recall": 1.0,
       "f1-score": 1.0,
-      "support": 3.0
-    },
-    "kendala_ktp_dan_perwakilan": {
-      "precision": 0.8,
-      "recall": 1.0,
-      "f1-score": 0.8888888888888888,
       "support": 4.0
     },
     "lokasi_samsat": {
       "precision": 1.0,
-      "recall": 0.8,
-      "f1-score": 0.8888888888888888,
+      "recall": 1.0,
+      "f1-score": 1.0,
       "support": 5.0
     },
     "menu_layanan": {
-      "precision": 0.75,
-      "recall": 0.75,
-      "f1-score": 0.75,
-      "support": 4.0
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
     },
     "mutasi_keluar": {
       "precision": 1.0,
@@ -91,21 +132,21 @@
       "support": 5.0
     },
     "pajak_tahunan": {
-      "precision": 1.0,
+      "precision": 0.8333333333333334,
       "recall": 1.0,
-      "f1-score": 1.0,
+      "f1-score": 0.9090909090909091,
       "support": 5.0
     },
     "perpanjangan_5_tahunan": {
       "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
+      "recall": 0.8,
+      "f1-score": 0.8888888888888888,
       "support": 5.0
     },
     "salam": {
-      "precision": 1.0,
+      "precision": 0.8333333333333334,
       "recall": 1.0,
-      "f1-score": 1.0,
+      "f1-score": 0.9090909090909091,
       "support": 5.0
     },
     "stnk_hilang": {
@@ -115,35 +156,35 @@
       "support": 6.0
     },
     "syarat_pajak_umum": {
-      "precision": 1.0,
-      "recall": 0.75,
-      "f1-score": 0.8571428571428571,
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1-score": 0.8888888888888888,
       "support": 4.0
     },
     "terima_kasih": {
       "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 4.0
+      "recall": 0.6666666666666666,
+      "f1-score": 0.8,
+      "support": 3.0
     },
     "waktu_dan_antrean": {
       "precision": 1.0,
       "recall": 1.0,
       "f1-score": 1.0,
-      "support": 4.0
+      "support": 5.0
     },
-    "accuracy": 0.9315068493150684,
+    "accuracy": 0.927710843373494,
     "macro avg": {
-      "precision": 0.9392156862745097,
-      "recall": 0.9196078431372549,
-      "f1-score": 0.9142390289449113,
-      "support": 73.0
+      "precision": 0.9294117647058824,
+      "recall": 0.9235294117647058,
+      "f1-score": 0.9199049316696375,
+      "support": 83.0
     },
     "weighted avg": {
-      "precision": 0.9468036529680366,
-      "recall": 0.9315068493150684,
-      "f1-score": 0.9273972602739726,
-      "support": 73.0
+      "precision": 0.9281124497991967,
+      "recall": 0.927710843373494,
+      "f1-score": 0.9221248630887184,
+      "support": 83.0
     }
   },
   "ablation_comparison": [
@@ -151,34 +192,49 @@
       "scenario": "Tanpa Stemming + SVM Linear",
       "kernel": "linear",
       "C": 1.5,
-      "test_accuracy": 0.9178,
-      "test_precision_macro": 0.9265,
-      "test_recall_macro": 0.9127,
-      "test_f1_macro": 0.9078,
-      "cv_accuracy_mean": 0.8712,
-      "cv_accuracy_std": 0.0295
+      "use_char_ngrams": false,
+      "test_accuracy": 0.9036,
+      "test_precision_macro": 0.9278,
+      "test_recall_macro": 0.8912,
+      "test_f1_macro": 0.8961,
+      "cv_accuracy_mean": 0.8665,
+      "cv_accuracy_std": 0.0352
     },
     {
       "scenario": "Stemming Sastrawi + SVM Linear",
       "kernel": "linear",
       "C": 1.5,
-      "test_accuracy": 0.9315,
-      "test_precision_macro": 0.9392,
-      "test_recall_macro": 0.9196,
-      "test_f1_macro": 0.9142,
-      "cv_accuracy_mean": 0.8849,
-      "cv_accuracy_std": 0.0412
+      "use_char_ngrams": false,
+      "test_accuracy": 0.9157,
+      "test_precision_macro": 0.9366,
+      "test_recall_macro": 0.9059,
+      "test_f1_macro": 0.9112,
+      "cv_accuracy_mean": 0.8787,
+      "cv_accuracy_std": 0.0376
+    },
+    {
+      "scenario": "Stemming Sastrawi + Hybrid Word+Char + SVM Linear",
+      "kernel": "linear",
+      "C": 1.5,
+      "use_char_ngrams": true,
+      "test_accuracy": 0.9277,
+      "test_precision_macro": 0.9294,
+      "test_recall_macro": 0.9235,
+      "test_f1_macro": 0.9199,
+      "cv_accuracy_mean": 0.8811,
+      "cv_accuracy_std": 0.0235
     },
     {
       "scenario": "Stemming Sastrawi + SVM RBF",
       "kernel": "rbf",
       "C": 2.0,
-      "test_accuracy": 0.9041,
-      "test_precision_macro": 0.9157,
-      "test_recall_macro": 0.8853,
-      "test_f1_macro": 0.8806,
-      "cv_accuracy_mean": 0.8795,
-      "cv_accuracy_std": 0.0401
+      "use_char_ngrams": false,
+      "test_accuracy": 0.8434,
+      "test_precision_macro": 0.8729,
+      "test_recall_macro": 0.8324,
+      "test_f1_macro": 0.8336,
+      "cv_accuracy_mean": 0.8689,
+      "cv_accuracy_std": 0.0237
     }
   ],
   "artifacts": {

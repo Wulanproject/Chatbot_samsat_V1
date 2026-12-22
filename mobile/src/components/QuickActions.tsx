@@ -48,10 +48,40 @@ const QUICK_ACTIONS: QuickActionItem[] = [
     icon: 'time-outline',
   },
   {
+    id: 'cek_pajak',
+    label: 'Cek Pajak & Denda',
+    query: 'Bagaimana cara cek pajak kendaraan dan denda keterlambatan?',
+    icon: 'calculator-outline',
+  },
+  {
+    id: 'waktu_antrean',
+    label: 'Waktu & Antrean',
+    query: 'Berapa lama proses pelayanan dan antrean di Samsat?',
+    icon: 'hourglass-outline',
+  },
+  {
     id: 'online',
     label: 'Bayar Online',
     query: 'Apakah bisa bayar pajak kendaraan secara online?',
     icon: 'phone-portrait-outline',
+  },
+  {
+    id: 'cek_fisik',
+    label: 'Info Cek Fisik',
+    query: 'Cek fisik kendaraan itu apa dan layanan mana yang wajib?',
+    icon: 'search-outline',
+  },
+  {
+    id: 'ktp_kuasa',
+    label: 'Kendala KTP / Kuasa',
+    query: 'Kalau KTP hilang atau diwakilkan surat kuasa bagaimana?',
+    icon: 'id-card-outline',
+  },
+  {
+    id: 'bpkb_leasing',
+    label: 'BPKB di Leasing',
+    query: 'Bagaimana jika BPKB masih di leasing saat pajak 5 tahunan?',
+    icon: 'document-text-outline',
   },
   {
     id: 'lokasi',

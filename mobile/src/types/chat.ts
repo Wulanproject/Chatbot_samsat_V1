@@ -33,11 +33,13 @@ export interface HealthApiResponse {
   status: string;
   service: string;
   model_loaded: boolean;
+  model_stale?: boolean;
   model_metrics?: {
     accuracy?: number;
     f1_macro?: number;
     cv_accuracy_mean?: number;
     total_samples?: number;
+    oos_rejection_rate?: number;
   } | null;
 }
 

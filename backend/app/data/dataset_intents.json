@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "Dataset Intent Chatbot Layanan Administrasi Kendaraan Bermotor Samsat Sumber Kabupaten Cirebon",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "source": "Persyaratan Administrasi & FAQ Resmi Samsat Sumber Kabupaten Cirebon"
   },
   "intents": [
@@ -60,7 +60,11 @@
         "terima kasih bantuannya",
         "matur suwun",
         "nuhun sanget",
-        "oke done makasih"
+        "oke done makasih",
+        "sangat membantu informasinya terima kasih",
+        "terima kasih atas penjelasan lengkapnya",
+        "baik admin sudah jelas semua infonya",
+        "terima kasih banyak atas bantuannya"
       ],
       "response": "Sama-sama! Senang bisa membantu. Pastikan seluruh dokumen asli dan fotokopi sudah disiapkan sebelum berangkat ke **Samsat Sumber Kabupaten Cirebon**.\n\nJika ada pertanyaan lain seputar administrasi kendaraan bermotor, silakan tanyakan kembali."
     },
@@ -87,7 +91,12 @@
         "bisa cek syarat apa aja",
         "info daftar layanan",
         "daftar menu informasi samsat",
-        "apa saja yang bisa ditanyakan ke chatbot"
+        "apa saja yang bisa ditanyakan ke chatbot",
+        "daftar informasi yang dapat dicari di sini",
+        "menu layanan samsat sumber apa saja",
+        "panduan memilih layanan pada chatbot",
+        "bisa tanya informasi apa saja di aplikasi ini",
+        "tunjukkan pilihan bantuan layanan samsat"
       ],
       "response": "Berikut daftar layanan administrasi kendaraan bermotor yang informasinya tersedia di **Samsat Sumber Kabupaten Cirebon**:\n\n• **Pajak Tahunan** — Pengesahan STNK setiap 1 tahun\n• **Perpanjangan STNK 5 Tahunan (Ganti Pelat)** — Penggantian STNK dan pelat nomor\n• **Balik Nama Kendaraan (BBN)** — Pengalihan kepemilikan kendaraan\n• **STNK Hilang** — Pengurusan penerbitan duplikat STNK\n• **Mutasi Keluar** — Cabut berkas pindah wilayah kendaraan\n\nAnda juga dapat menanyakan **jam operasional**, **alamat & WhatsApp**, **estimasi waktu & antrean**, **cek pajak & denda**, **bayar online**, atau **kendala KTP & BPKB**."
     },
@@ -102,7 +111,7 @@
         "dokumen untuk bayar pajak kendaraan tahunan",
         "syarat bayar pajak mobil tahunan",
         "cara perpanjang stnk setahun",
-        "bayar pajak tahunan perlu bawa bpkb gak",
+        "syarat pengesahan stnk motor setiap tahun",
         "syarat pengesahan stnk tahunan",
         "bayar pajak 1 tahun perlu apa saja",
         "mau perpanjang pajak tahunan motor",
@@ -306,7 +315,12 @@
         "jadwal operasional hari senin sampai sabtu samsat sumber",
         "kapan jadwal buka samsat sumber",
         "buka hari apa saja samsat sumber",
-        "samsat sumber tutup hari apa"
+        "samsat sumber tutup hari apa",
+        "apakah kantor samsat sumber buka hari senin sampai jumat",
+        "jam pelayanan loket samsat sumber hari sabtu",
+        "sampai pukul berapa penerimaan berkas samsat sumber",
+        "apakah saat cuti bersama layanan samsat tetap buka",
+        "jadwal istirahat siang loket samsat sumber"
       ],
       "response": "**Jam Operasional Samsat Sumber Kabupaten Cirebon**\n\n• **Senin – Kamis:** 08.00 – 12.00 WIB dan 13.00 – 14.00 WIB\n• **Jumat:** 08.00 – 11.30 WIB dan 13.00 – 14.00 WIB\n• **Sabtu:** 08.00 – 11.00 WIB\n• **Minggu:** Tutup\n• **Tanggal Merah / Libur Nasional / Cuti Bersama:** Tutup"
     },
@@ -336,7 +350,11 @@
         "apakah samsat sumber menyediakan tempat parkir",
         "ke mana harus pergi kalau mau bayar pajak kendaraan",
         "nomor telepon atau whatsapp samsat sumber",
-        "lokasi kantor samsat kabupaten cirebon"
+        "lokasi kantor samsat kabupaten cirebon",
+        "apakah samsat sumber menyediakan area parkir untuk wajib pajak",
+        "tempat parkir motor dan mobil di kantor samsat sumber",
+        "alamat p3dw kabupaten cirebon sumber",
+        "nomor kontak whatsapp resmi kantor samsat sumber"
       ],
       "response": "**Informasi Kantor & Layanan Samsat Sumber (P3DW Kab. Cirebon I Sumber)**\n\n• **Alamat:** Jl. Sunan Drajat No.11, Sumber, Kec. Sumber, Kabupaten Cirebon, Jawa Barat 45611 *(Plus Code: 6FQG+5R)*\n• **WhatsApp Resmi:** `0811-2230-1818`\n• **Tempat Parkir:** Tersedia area parkir untuk wajib pajak di lingkungan Samsat.\n• **Layanan Tersedia:** Pendaftaran & pembayaran PKB, pengesahan STNK, Bea Balik Nama Kendaraan Bermotor (BBNKB), SWDKLLJ, cek fisik, mutasi, serta pengecekan informasi pajak kendaraan."
     },
@@ -365,7 +383,12 @@
         "lama waktu antrean di kantor samsat induk",
         "estimasi lama pengerjaan perpanjangan stnk",
         "apakah samsat keliling dan drive thru antre lama",
-        "berapa lama waktu tunggu pelayanan samsat"
+        "berapa lama waktu tunggu pelayanan samsat",
+        "berapa lama waktu ganti pelat lima tahunan di samsat",
+        "estimasi durasi proses cabut berkas mutasi keluar",
+        "butuh waktu berapa hari untuk proses balik nama kendaraan",
+        "berapa menit lama pengerjaan pengesahan stnk tahunan",
+        "lama waktu proses cek fisik dan cetak stnk baru"
       ],
       "response": "**Estimasi Lama Proses & Sistem Antrean Samsat**\n\n**1. Estimasi Lama Proses:**\n• **Pajak Tahunan:** 15–30 menit di Samsat Keliling / Outlet / Drive-Thru; sekitar 30–60 menit di Samsat Induk tergantung antrean.\n• **Perpanjangan 5 Tahunan (Ganti Pelat):** 1–3 jam di Samsat Induk (antre cek fisik + cetak STNK & TNKB).\n• **Balik Nama (BBNKB):** 1–2 hari kerja untuk STNK baru di Samsat, dan 3–7 hari kerja tambahan untuk cetak BPKB baru (diurus di Ditlantas/Polda setempat).\n• **Mutasi Kendaraan:** 1–4 minggu (pencabutan berkas asal hingga pendaftaran di tujuan).\n\n**2. Informasi Antrean:**\n• **Kantor Samsat Induk:** Harus antre (loket pendaftaran, cek fisik, kasir, dan pengambilan).\n• **Samsat Keliling / Gerai / Outlet:** Antrean singkat khusus pajak tahunan.\n• **Samsat Drive-Thru:** Antre dari kendaraan tanpa perlu turun untuk pajak tahunan.\n• **Online (SIGNAL / Sapawarga):** Tanpa antre di kantor."
     },
@@ -389,7 +412,20 @@
         "cek pajak kendaraan online lewat sambara atau signal",
         "cara cek jumlah denda dan biaya pkb",
         "pajak telat bayar kena denda berapa",
-        "jika pajak telat 2 tahun berturut turut"
+        "jika pajak telat 2 tahun berturut turut",
+        "cara mengetahui estimasi tagihan pajak dan denda kendaraan",
+        "cek besaran biaya pkb dan swdkllj motor",
+        "cek denda keterlambatan pajak lewat situs bapenda jabar",
+        "apakah bayar pajak sebelum tanggal jatuh tempo menggeser jadwal",
+        "apa sanksi jika stnk mati dua tahun tidak diperpanjang",
+        "bagaimana ketentuan denda pkb per bulan jika terlambat",
+        "apakah denda swdkllj juga dikenakan saat telat bayar pajak",
+        "di mana melihat total biaya pajak kendaraan lewat hp",
+        "pengesahan fisik setelah bayar lewat e samsat atm pakai struk",
+        "cek tagihan pajak kendaraan melalui aplikasi sapawarga",
+        "berapa tarif biaya pajak kendaraan mobil dan motor",
+        "cara mengetahui nominal tarif pkb mobil",
+        "cek estimasi tarif pajak tahunan kendaraan"
       ],
       "response": "**Informasi Cek Biaya Pajak, Denda & Bukti Pembayaran**\n\n• **Cara Cek Biaya & Denda Pajak:** Melalui fitur **Sambara** di aplikasi **Sapawarga**, situs **Bapenda Jabar**, aplikasi **SIGNAL**, atau langsung di loket Samsat dengan menyiapkan nomor polisi dan data kendaraan.\n• **Denda Keterlambatan:** Denda PKB sekitar **25% per tahun** dihitung proporsional per bulan (~2% per bulan), ditambah denda **SWDKLLJ** tetap.\n• **Pajak Mati 2 Tahun:** Tunggakan dan denda tiap tahun wajib dilunasi. Sesuai **UU 22/2009 Pasal 74**, kendaraan yang tidak diregistrasi ulang 2 tahun setelah masa berlaku STNK habis dapat dihapus datanya oleh kepolisian.\n• **Bayar Sebelum Jatuh Tempo:** Bisa, dan umumnya tidak menggeser tanggal jatuh tempo tahun berikutnya.\n• **Bukti Pembayaran:** Di loket berupa STNK yang disahkan + bukti bayar; jalur online berupa resi digital; jalur e-Samsat ATM perlu membawa struk ke sentra layanan Samsat untuk pengesahan fisik."
     },
@@ -415,7 +451,12 @@
         "apakah bayar pajak online di sapawarga bisa",
         "bayar pajak tanpa bawa kendaraan ke samsat",
         "cara bayar pajak kendaraan lewat minimarket indomaret",
-        "bayar pajak online pakai aplikasi sambara"
+        "bayar pajak online pakai aplikasi sambara",
+        "cara melunasi pajak tahunan tanpa datang ke loket samsat",
+        "apakah bayar pajak motor online bisa lewat alfamart",
+        "bayar pajak lewat whatsapp bapenda jabar bagaimana",
+        "apakah pembayaran pajak lewat t samsat bjb bisa dilakukan",
+        "aplikasi signal untuk pengesahan stnk tahunan online"
       ],
       "response": "**Informasi Pembayaran Pajak Online & Ketentuan Bawa Kendaraan**\n\n• **Bayar Pajak Online (Pengesahan Tahunan):** Bisa melalui aplikasi **SIGNAL**, **Sambara (Sapawarga)**, **T-Samsat bjb**, **WhatsApp Bapenda Jabar**, atau marketplace yang terhubung SIGNAL dengan pembayaran di **Indomaret / Alfamart**. Registrasi online tetap mensyaratkan KTP asli pemilik atau pemegang kendaraan.\n• **Tanpa Membawa Kendaraan:** Untuk **pajak tahunan**, motor/mobil **tidak perlu dibawa** (baik di loket maupun online). Untuk **pajak lima tahunan (ganti pelat)**, kendaraan **wajib dibawa** untuk cek fisik."
     },
@@ -438,7 +479,15 @@
         "kapan kendaraan wajib dicek fisik",
         "proses gesek nomor rangka dan mesin",
         "apakah cek fisik perlu membawa kendaraan",
-        "layanan apa yang perlu bukti cek fisik"
+        "layanan apa yang perlu bukti cek fisik",
+        "fungsi pemeriksaan fisik nomor rangka dan mesin kendaraan",
+        "kapan pemilik wajib hadir untuk cek fisik di samsat",
+        "mengapa mutasi keluar memerlukan bukti cek fisik",
+        "apakah balik nama kendaraan juga wajib cek fisik",
+        "apakah stnk hilang harus menjalani gesek nomor rangka",
+        "bagaimana aturan kehadiran kendaraan saat cek fisik",
+        "cek fisik dilakukan petugas samsat dengan cara apa",
+        "daftar pengurusan yang mengharuskan cek fisik kendaraan"
       ],
       "response": "**Informasi Cek Fisik Kendaraan Bermotor**\n\n**Cek fisik** adalah pemeriksaan langsung kendaraan oleh petugas Samsat dengan cara menggesek/mencocokkan **nomor rangka** dan **nomor mesin** kendaraan agar sesuai dengan data STNK dan BPKB.\n\n**Apakah harus membawa kendaraan saat pajak 5 tahunan?** **Ya, wajib**, karena terdapat proses cek fisik di Samsat.\n\nLayanan yang wajib cek fisik di Samsat Sumber:\n• Perpanjangan STNK 5 Tahunan (Ganti Pelat)\n• Balik Nama Kendaraan (BBN)\n• Pengurusan Duplikat STNK / STNK Hilang\n• Mutasi Keluar (bukti cek fisik)"
     },
@@ -485,7 +534,17 @@
         "kalau bpkb belum lunas bisa perpanjang stnk 5 tahunan",
         "surat pengantar leasing untuk bpkb yang masih dijaminkan",
         "apakah fotokopi saja cukup atau wajib dokumen asli",
-        "ketentuan dokumen asli dan fotokopi di samsat"
+        "ketentuan dokumen asli dan fotokopi di samsat",
+        "apakah ktp stnk dan bpkb asli harus ditunjukkan di loket",
+        "kalau bayar pajak online apakah perlu menyerahkan fotokopi berkas",
+        "cara urus pajak lima tahunan jika bpkb masih dijaminkan bank",
+        "apakah bayar pajak tahunan tetap bisa bila bpkb belum lunas",
+        "surat kuasa perwakilan di samsat harus asli bermeterai atau fotokopi",
+        "kapan wajib meminta surat keterangan dari leasing",
+        "bolehkah meminjam bpkb dari leasing untuk perpanjangan lima tahunan",
+        "apakah dokumen fotokopi diserahkan setelah menunjukkan yang asli",
+        "apakah kredit motor masih berjalan menghalangi pajak tahunan",
+        "syarat berkas bila bpkb sedang diagunkan di perusahaan pembiayaan"
       ],
       "response": "**Ketentuan BPKB, Leasing & Keaslian Dokumen**\n\n• **Apakah BPKB Harus Dibawa?** Untuk **pajak tahunan tidak perlu**, sedangkan untuk **pajak lima tahunan (ganti pelat)** wajib membawa **BPKB asli / Surat Keterangan Leasing atau Bank** beserta **fotokopi 1 rangkap**.\n• **Jika BPKB Masih di Leasing:** Pajak tahunan tetap bisa dilakukan tanpa BPKB. Untuk pajak 5 tahunan, urus peminjaman BPKB atau minta **Surat Keterangan dari pihak Leasing / Bank** terlebih dahulu.\n• **Keaslian Dokumen:** KTP, STNK, dan BPKB (bila dipersyaratkan) ditunjukkan **aslinya** lalu fotokopinya diserahkan ke petugas. Surat kuasa wajib **asli bermeterai**. Untuk pembayaran **jalur online**, tidak perlu fotokopi berkas."
     }
