@@ -18,12 +18,19 @@ export class ApiHttpError extends Error {
 export const getDefaultBaseUrl = (): string => {
   if (Platform.OS === 'web') {
     const win = globalThis as unknown as {
-      location?: { hostname?: string; protocol?: string };
+      location?: { hostname?: string; protocol?: string; origin?: string };
     };
     const host = win.location?.hostname;
     if (host) {
       const protocol = win.location?.protocol === 'https:' ? 'https:' : 'http:';
-      return `${protocol}//${host}:8000`;
+      const isLocalHost =
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+      if (isLocalHost) {
+        return `${protocol}//${host}:8000`;
+      }
+      return win.location?.origin || `${protocol}//${host}`;
     }
     return 'http://localhost:8000';
   }
