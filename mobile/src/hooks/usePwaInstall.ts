@@ -11,6 +11,10 @@ interface NavigatorWithStandalone extends Navigator {
   standalone?: boolean;
 }
 
+interface WindowWithPwaPrompt extends Window {
+  __pwaDeferredPrompt?: BeforeInstallPromptEvent | null;
+}
+
 export interface PwaInstallState {
   canInstall: boolean;
   isIosSafari: boolean;
@@ -21,7 +25,12 @@ export interface PwaInstallState {
 }
 
 export function usePwaInstall(): PwaInstallState {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') {
+      return null;
+    }
+    return (window as WindowWithPwaPrompt).__pwaDeferredPrompt ?? null;
+  });
   const [isIosSafari, setIsIosSafari] = useState<boolean>(false);
   const [isInstalled, setIsInstalled] = useState<boolean>(false);
   const [dismissed, setDismissed] = useState<boolean>(false);
@@ -31,14 +40,19 @@ export function usePwaInstall(): PwaInstallState {
       return;
     }
 
-    const nav = window.navigator as NavigatorWithStandalone;
+    const win = window as WindowWithPwaPrompt;
+    const nav = win.navigator as NavigatorWithStandalone;
     const standalone =
-      window.matchMedia?.('(display-mode: standalone)').matches === true ||
+      win.matchMedia?.('(display-mode: standalone)').matches === true ||
       nav.standalone === true;
 
     if (standalone) {
       setIsInstalled(true);
       return;
+    }
+
+    if (win.__pwaDeferredPrompt) {
+      setDeferredPrompt(win.__pwaDeferredPrompt);
     }
 
     const ua = nav.userAgent || '';
@@ -49,34 +63,52 @@ export function usePwaInstall(): PwaInstallState {
       setIsIosSafari(true);
     }
 
+    const handlePromptReady = () => {
+      if (win.__pwaDeferredPrompt) {
+        setDeferredPrompt(win.__pwaDeferredPrompt);
+      }
+    };
+
     const handleBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
-      setDeferredPrompt(event as BeforeInstallPromptEvent);
+      const promptEvent = event as BeforeInstallPromptEvent;
+      win.__pwaDeferredPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
     };
 
     const handleAppInstalled = () => {
+      win.__pwaDeferredPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
     };
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
+    win.addEventListener('pwa-prompt-ready', handlePromptReady);
+    win.addEventListener('pwa-app-installed', handleAppInstalled);
+    win.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    win.addEventListener('appinstalled', handleAppInstalled);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
+      win.removeEventListener('pwa-prompt-ready', handlePromptReady);
+      win.removeEventListener('pwa-app-installed', handleAppInstalled);
+      win.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      win.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, []);
 
   const promptInstall = useCallback(async () => {
-    if (!deferredPrompt) return;
-    await deferredPrompt.prompt();
+    const win = typeof window !== 'undefined' ? (window as WindowWithPwaPrompt) : null;
+    const activePrompt = deferredPrompt ?? win?.__pwaDeferredPrompt ?? null;
+    if (!activePrompt) return;
+    await activePrompt.prompt();
     try {
-      const choice = await deferredPrompt.userChoice;
+      const choice = await activePrompt.userChoice;
       if (choice.outcome === 'accepted') {
         setIsInstalled(true);
       }
     } finally {
+      if (win) {
+        win.__pwaDeferredPrompt = null;
+      }
       setDeferredPrompt(null);
     }
   }, [deferredPrompt]);
