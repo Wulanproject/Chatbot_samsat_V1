@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Chatbot Samsat Sumber",
+    "slug": "samsat-sumber-chatbot",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Aplikasi membutuhkan akses mikrofon agar Anda dapat menanyakan layanan Samsat Sumber dengan suara."
+      }
+    },
+    "android": {
+      "package": "id.samsatsumber.chatbot",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#0F3D7A"
+      }
+    },
+    "plugins": [
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Izinkan aplikasi mengakses mikrofon untuk input pertanyaan suara."
+        }
+      ]
+    ],
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

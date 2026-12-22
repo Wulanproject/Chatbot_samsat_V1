@@ -1,0 +1,189 @@
+{
+  "method": "Stemming Sastrawi + TF-IDF (1-2 gram) + SVM (Linear, C=1.5)",
+  "total_samples": 365,
+  "train_samples": 292,
+  "test_samples": 73,
+  "total_intents": 17,
+  "intent_distribution": {
+    "stnk_hilang": 30,
+    "salam": 25,
+    "perpanjangan_5_tahunan": 25,
+    "balik_nama": 25,
+    "pajak_tahunan": 25,
+    "mutasi_keluar": 25,
+    "lokasi_samsat": 23,
+    "waktu_dan_antrean": 22,
+    "syarat_pajak_umum": 22,
+    "menu_layanan": 20,
+    "terima_kasih": 20,
+    "kendala_ktp_dan_perwakilan": 20,
+    "bayar_pajak_online": 19,
+    "jam_operasional": 18,
+    "cek_pajak_dan_biaya": 17,
+    "info_cek_fisik": 16,
+    "kendala_bpkb_dan_dokumen": 13
+  },
+  "test_accuracy": 0.9315,
+  "test_precision_macro": 0.9392,
+  "test_recall_macro": 0.9196,
+  "test_f1_macro": 0.9142,
+  "cv_accuracy_mean": 0.8849,
+  "cv_accuracy_std": 0.0412,
+  "classification_report": {
+    "balik_nama": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
+    },
+    "bayar_pajak_online": {
+      "precision": 0.6666666666666666,
+      "recall": 1.0,
+      "f1-score": 0.8,
+      "support": 4.0
+    },
+    "cek_pajak_dan_biaya": {
+      "precision": 1.0,
+      "recall": 0.3333333333333333,
+      "f1-score": 0.5,
+      "support": 3.0
+    },
+    "info_cek_fisik": {
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1-score": 0.8571428571428571,
+      "support": 3.0
+    },
+    "jam_operasional": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 4.0
+    },
+    "kendala_bpkb_dan_dokumen": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 3.0
+    },
+    "kendala_ktp_dan_perwakilan": {
+      "precision": 0.8,
+      "recall": 1.0,
+      "f1-score": 0.8888888888888888,
+      "support": 4.0
+    },
+    "lokasi_samsat": {
+      "precision": 1.0,
+      "recall": 0.8,
+      "f1-score": 0.8888888888888888,
+      "support": 5.0
+    },
+    "menu_layanan": {
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1-score": 0.75,
+      "support": 4.0
+    },
+    "mutasi_keluar": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
+    },
+    "pajak_tahunan": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
+    },
+    "perpanjangan_5_tahunan": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
+    },
+    "salam": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
+    },
+    "stnk_hilang": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 6.0
+    },
+    "syarat_pajak_umum": {
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1-score": 0.8571428571428571,
+      "support": 4.0
+    },
+    "terima_kasih": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 4.0
+    },
+    "waktu_dan_antrean": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 4.0
+    },
+    "accuracy": 0.9315068493150684,
+    "macro avg": {
+      "precision": 0.9392156862745097,
+      "recall": 0.9196078431372549,
+      "f1-score": 0.9142390289449113,
+      "support": 73.0
+    },
+    "weighted avg": {
+      "precision": 0.9468036529680366,
+      "recall": 0.9315068493150684,
+      "f1-score": 0.9273972602739726,
+      "support": 73.0
+    }
+  },
+  "ablation_comparison": [
+    {
+      "scenario": "Tanpa Stemming + SVM Linear",
+      "kernel": "linear",
+      "C": 1.5,
+      "test_accuracy": 0.9178,
+      "test_precision_macro": 0.9265,
+      "test_recall_macro": 0.9127,
+      "test_f1_macro": 0.9078,
+      "cv_accuracy_mean": 0.8712,
+      "cv_accuracy_std": 0.0295
+    },
+    {
+      "scenario": "Stemming Sastrawi + SVM Linear",
+      "kernel": "linear",
+      "C": 1.5,
+      "test_accuracy": 0.9315,
+      "test_precision_macro": 0.9392,
+      "test_recall_macro": 0.9196,
+      "test_f1_macro": 0.9142,
+      "cv_accuracy_mean": 0.8849,
+      "cv_accuracy_std": 0.0412
+    },
+    {
+      "scenario": "Stemming Sastrawi + SVM RBF",
+      "kernel": "rbf",
+      "C": 2.0,
+      "test_accuracy": 0.9041,
+      "test_precision_macro": 0.9157,
+      "test_recall_macro": 0.8853,
+      "test_f1_macro": 0.8806,
+      "cv_accuracy_mean": 0.8795,
+      "cv_accuracy_std": 0.0401
+    }
+  ],
+  "artifacts": {
+    "model_path": "models\\svm_intent_model.joblib",
+    "confusion_matrix": "models\\confusion_matrix.png",
+    "stemming_comparison": "models\\stemming_comparison.png"
+  }
+}
