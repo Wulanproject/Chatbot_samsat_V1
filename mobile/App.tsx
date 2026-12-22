@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { ChatBubble } from './src/components/ChatBubble';
 import { Header } from './src/components/Header';
+import { InstallBanner } from './src/components/InstallBanner';
 import { QuickActions } from './src/components/QuickActions';
 import { ServerConfigModal } from './src/components/ServerConfigModal';
 import {
@@ -32,6 +33,7 @@ import {
   useVoiceInput,
 } from './src/hooks/useVoiceInput';
 import { useTextToSpeech } from './src/hooks/useTextToSpeech';
+import { usePwaInstall } from './src/hooks/usePwaInstall';
 import { loadSettings, saveSettings } from './src/utils/storage';
 import { COLORS } from './src/theme/colors';
 import { ChatApiResponse, ChatMessage } from './src/types/chat';
@@ -87,6 +89,7 @@ function MainChatScreen() {
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const msgCounterRef = useRef<number>(1);
   const { speakingMessageId, speak, stop: stopSpeaking } = useTextToSpeech();
+  const pwaInstall = usePwaInstall();
 
   const nextId = useCallback((prefix: string): string => {
     msgCounterRef.current += 1;
@@ -339,6 +342,16 @@ function MainChatScreen() {
         onRetryConnection={() => {
           void verifyConnection(baseUrl);
         }}
+      />
+
+      <InstallBanner
+        canInstall={pwaInstall.canInstall}
+        isIosSafari={pwaInstall.isIosSafari}
+        dismissed={pwaInstall.dismissed}
+        onInstall={() => {
+          void pwaInstall.promptInstall();
+        }}
+        onDismiss={pwaInstall.dismiss}
       />
 
       <KeyboardAvoidingView

@@ -31,7 +31,17 @@
       ]
     ],
     "web": {
-      "bundler": "metro"
+      "bundler": "metro",
+      "name": "Chatbot Samsat Sumber Kab. Cirebon",
+      "shortName": "Samsat Chatbot",
+      "description": "Asisten Virtual Layanan Administrasi Kendaraan Bermotor Samsat Sumber Kabupaten Cirebon.",
+      "lang": "id",
+      "display": "standalone",
+      "orientation": "portrait",
+      "startUrl": "/",
+      "themeColor": "#0F3D7A",
+      "backgroundColor": "#0F3D7A",
+      "favicon": "./public/icons/favicon-32.png"
     }
   }
 }
