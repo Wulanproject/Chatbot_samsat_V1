@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, max_length=500, description="Pesan pertanyaan dari pengguna")
+    message: str = Field(..., min_length=1, max_length=1500, description="Pesan pertanyaan dari pengguna")
 
     @field_validator("message")
     @classmethod

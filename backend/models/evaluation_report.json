@@ -4,12 +4,12 @@
   "use_char_ngrams": true,
   "confidence_threshold": 0.35,
   "min_vocab_coverage": 0.45,
-  "data_hash": "f96e7a9d80e108b800195f6ded7328e38365464e22fb1127a721ac9d993dec3a",
+  "data_hash": "7b904cdb8a31867dede2670b41f028515171b04c5d9fc114db0d0a5d4c936028",
   "raw_samples": 424,
-  "unique_samples": 412,
-  "duplicates_removed": 12,
-  "total_samples": 412,
-  "train_samples": 329,
+  "unique_samples": 411,
+  "duplicates_removed": 13,
+  "total_samples": 411,
+  "train_samples": 328,
   "test_samples": 83,
   "total_intents": 17,
   "intent_distribution": {
@@ -24,19 +24,19 @@
     "info_cek_fisik": 24,
     "balik_nama": 24,
     "bayar_pajak_online": 24,
-    "salam": 23,
-    "jam_operasional": 23,
     "kendala_bpkb_dan_dokumen": 23,
+    "jam_operasional": 23,
+    "salam": 22,
     "syarat_pajak_umum": 22,
     "kendala_ktp_dan_perwakilan": 20,
     "terima_kasih": 15
   },
-  "test_accuracy": 0.9277,
-  "test_precision_macro": 0.9294,
-  "test_recall_macro": 0.9235,
-  "test_f1_macro": 0.9199,
-  "cv_accuracy_mean": 0.8811,
-  "cv_accuracy_std": 0.0235,
+  "test_accuracy": 0.9157,
+  "test_precision_macro": 0.9161,
+  "test_recall_macro": 0.9088,
+  "test_f1_macro": 0.906,
+  "cv_accuracy_mean": 0.8709,
+  "cv_accuracy_std": 0.0534,
   "oos_rejection_rate": 0.9333,
   "oos_evaluation": {
     "threshold": 0.35,
@@ -45,7 +45,7 @@
     "oos_rejected": 14,
     "oos_total": 15,
     "oos_accepted_examples": [
-      "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.45)"
+      "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.43)"
     ],
     "sweep": [
       {
@@ -55,7 +55,7 @@
         "oos_rejected": 14,
         "oos_total": 15,
         "oos_accepted_examples": [
-          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.45)"
+          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.43)"
         ]
       },
       {
@@ -65,7 +65,7 @@
         "oos_rejected": 14,
         "oos_total": 15,
         "oos_accepted_examples": [
-          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.45)"
+          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.43)"
         ]
       }
     ]
@@ -114,10 +114,10 @@
       "support": 4.0
     },
     "lokasi_samsat": {
-      "precision": 1.0,
+      "precision": 0.8571428571428571,
       "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 5.0
+      "f1-score": 0.9230769230769231,
+      "support": 6.0
     },
     "menu_layanan": {
       "precision": 1.0,
@@ -144,10 +144,10 @@
       "support": 5.0
     },
     "salam": {
-      "precision": 0.8333333333333334,
-      "recall": 1.0,
-      "f1-score": 0.9090909090909091,
-      "support": 5.0
+      "precision": 0.75,
+      "recall": 0.75,
+      "f1-score": 0.75,
+      "support": 4.0
     },
     "stnk_hilang": {
       "precision": 1.0,
@@ -173,17 +173,17 @@
       "f1-score": 1.0,
       "support": 5.0
     },
-    "accuracy": 0.927710843373494,
+    "accuracy": 0.9156626506024096,
     "macro avg": {
-      "precision": 0.9294117647058824,
-      "recall": 0.9235294117647058,
-      "f1-score": 0.9199049316696375,
+      "precision": 0.9161064425770309,
+      "recall": 0.9088235294117647,
+      "f1-score": 0.9060217560217559,
       "support": 83.0
     },
     "weighted avg": {
-      "precision": 0.9281124497991967,
-      "recall": 0.927710843373494,
-      "f1-score": 0.9221248630887184,
+      "precision": 0.9157773952954676,
+      "recall": 0.9156626506024096,
+      "f1-score": 0.909992417221333,
       "support": 83.0
     }
   },
@@ -193,36 +193,36 @@
       "kernel": "linear",
       "C": 1.5,
       "use_char_ngrams": false,
-      "test_accuracy": 0.9036,
-      "test_precision_macro": 0.9278,
-      "test_recall_macro": 0.8912,
-      "test_f1_macro": 0.8961,
-      "cv_accuracy_mean": 0.8665,
-      "cv_accuracy_std": 0.0352
+      "test_accuracy": 0.8795,
+      "test_precision_macro": 0.9033,
+      "test_recall_macro": 0.8667,
+      "test_f1_macro": 0.8716,
+      "cv_accuracy_mean": 0.8442,
+      "cv_accuracy_std": 0.0391
     },
     {
       "scenario": "Stemming Sastrawi + SVM Linear",
       "kernel": "linear",
       "C": 1.5,
       "use_char_ngrams": false,
-      "test_accuracy": 0.9157,
-      "test_precision_macro": 0.9366,
-      "test_recall_macro": 0.9059,
-      "test_f1_macro": 0.9112,
-      "cv_accuracy_mean": 0.8787,
-      "cv_accuracy_std": 0.0376
+      "test_accuracy": 0.8916,
+      "test_precision_macro": 0.9121,
+      "test_recall_macro": 0.8814,
+      "test_f1_macro": 0.8867,
+      "cv_accuracy_mean": 0.8661,
+      "cv_accuracy_std": 0.0604
     },
     {
       "scenario": "Stemming Sastrawi + Hybrid Word+Char + SVM Linear",
       "kernel": "linear",
       "C": 1.5,
       "use_char_ngrams": true,
-      "test_accuracy": 0.9277,
-      "test_precision_macro": 0.9294,
-      "test_recall_macro": 0.9235,
-      "test_f1_macro": 0.9199,
-      "cv_accuracy_mean": 0.8811,
-      "cv_accuracy_std": 0.0235
+      "test_accuracy": 0.9157,
+      "test_precision_macro": 0.9161,
+      "test_recall_macro": 0.9088,
+      "test_f1_macro": 0.906,
+      "cv_accuracy_mean": 0.8709,
+      "cv_accuracy_std": 0.0534
     },
     {
       "scenario": "Stemming Sastrawi + SVM RBF",
@@ -230,11 +230,11 @@
       "C": 2.0,
       "use_char_ngrams": false,
       "test_accuracy": 0.8434,
-      "test_precision_macro": 0.8729,
-      "test_recall_macro": 0.8324,
-      "test_f1_macro": 0.8336,
-      "cv_accuracy_mean": 0.8689,
-      "cv_accuracy_std": 0.0237
+      "test_precision_macro": 0.8606,
+      "test_recall_macro": 0.8255,
+      "test_f1_macro": 0.8265,
+      "cv_accuracy_mean": 0.8344,
+      "cv_accuracy_std": 0.05
     }
   ],
   "artifacts": {

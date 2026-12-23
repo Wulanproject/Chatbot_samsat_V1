@@ -1,13 +1,15 @@
-"""SVM Intent Classifier with TF-IDF features (word or hybrid word+char) and Sastrawi preprocessing."""
+"""SVM Intent Classifier with TF-IDF features (word or hybrid word+char), Sastrawi preprocessing,
+and multi-clause/window focus scoring for long conversational queries."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
+import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 import joblib
 import numpy as np
@@ -48,6 +50,63 @@ class IntentClassifier:
     )
 
     DEFAULT_MIN_VOCAB_COVERAGE = 0.45
+
+    OPENER_WORDS: Set[str] = {
+        "halo",
+        "hai",
+        "hello",
+        "hi",
+        "assalamualaikum",
+        "assalamu",
+        "alaikum",
+        "selamat",
+        "pagi",
+        "siang",
+        "sore",
+        "malam",
+        "permisi",
+        "punten",
+        "maaf",
+        "admin",
+        "bot",
+        "chatbot",
+        "tanya",
+        "nanya",
+        "curhat",
+        "sedikit",
+        "konsul",
+        "konsultasi",
+        "tolong",
+        "bantu",
+        "mohon",
+        "info",
+    }
+
+    CONVERSATIONAL_INTENTS: Set[str] = {"salam", "terima_kasih"}
+
+    QUESTION_CUE_WORDS: Set[str] = {
+        "apa",
+        "bagaimana",
+        "berapa",
+        "syarat",
+        "kapan",
+        "mana",
+        "boleh",
+        "dapat",
+        "wajib",
+        "harus",
+        "prosedur",
+        "cara",
+        "biaya",
+        "denda",
+        "berkas",
+        "dokumen",
+    }
+
+    CLAUSE_SPLIT_RE = re.compile(
+        r"[.!?\n;,]+|\b(?:kalau|kalo|klo|kira[\s-]?kira|apakah|bagaimana|gimana|berapa|apa\s+saja|nah|jadi|tetapi|tapi|sementara|masalahnya|rencananya|soalnya|karena)\b",
+        flags=re.IGNORECASE,
+    )
 
     def __init__(
         self,
@@ -187,6 +246,220 @@ class IntentClassifier:
         self.model_metadata = payload_metadata
         self.is_model_stale = False
 
+    def _get_vectorizers(self) -> tuple[Any, Any, Any]:
+        """Returns (tfidf_step, features_step, word_vec) from the active pipeline."""
+        assert self.pipeline is not None
+        tfidf_step = self.pipeline.named_steps.get("tfidf")
+        features_step = self.pipeline.named_steps.get("features")
+        word_vec = None
+        if tfidf_step is not None:
+            word_vec = tfidf_step
+        elif features_step is not None:
+            transformers = dict(getattr(features_step, "transformer_list", []))
+            word_vec = transformers.get("word")
+        return tfidf_step, features_step, word_vec
+
+    @classmethod
+    def _strip_leading_openers(cls, tokens: List[str]) -> List[str]:
+        i = 0
+        while i < len(tokens) and tokens[i] in cls.OPENER_WORDS:
+            i += 1
+        remaining = tokens[i:]
+        return remaining if len(remaining) >= 3 else tokens
+
+    def _build_top_predictions(self, probs: np.ndarray) -> List[Dict[str, Any]]:
+        assert self.pipeline is not None
+        classes = self.pipeline.classes_
+        sorted_indices = np.argsort(probs)[::-1]
+        return [
+            {
+                "intent": str(classes[idx]),
+                "label": self.intents_map.get(str(classes[idx]), {}).get("label", str(classes[idx])),
+                "confidence": round(float(probs[idx]), 4),
+            }
+            for idx in sorted_indices[:3]
+        ]
+
+    def _score_span(
+        self,
+        stemmed_text: str,
+        vocab: Optional[Dict[str, int]],
+        is_question_focus: bool = False,
+    ) -> Optional[Dict[str, Any]]:
+        assert self.pipeline is not None
+        tokens = stemmed_text.split()
+        if not tokens:
+            return None
+
+        if vocab is not None:
+            matched = sum(1 for tok in tokens if tok in vocab)
+            cov = matched / len(tokens)
+        else:
+            matched = len(tokens)
+            cov = 1.0
+
+        probs = self.pipeline.predict_proba([stemmed_text])[0]
+        best_idx = int(np.argmax(probs))
+        intent = str(self.pipeline.classes_[best_idx])
+        conf = float(probs[best_idx])
+
+        return {
+            "text": stemmed_text,
+            "intent": intent,
+            "conf": conf,
+            "matched": matched,
+            "total": len(tokens),
+            "cov": cov,
+            "is_question_focus": is_question_focus,
+            "probs": probs,
+        }
+
+    def _predict_long_query(
+        self,
+        raw_text: str,
+        full_tokens: List[str],
+        vocab: Optional[Dict[str, int]],
+        prep: PreprocessingResult,
+    ) -> PredictionResult:
+        """Extracts focused clauses and sliding windows from long conversational messages."""
+        stripped_full = self._strip_leading_openers(full_tokens)
+        full_scored = self._score_span(" ".join(stripped_full), vocab, is_question_focus=False)
+
+        full_top_intent: Optional[str] = None
+        if full_scored is not None and full_scored["intent"] not in self.CONVERSATIONAL_INTENTS:
+            if full_scored["matched"] >= 4 and (full_scored["cov"] >= 0.45 or full_scored["matched"] >= 6):
+                full_top_intent = str(full_scored["intent"])
+                # Fast path: trust full greeting-stripped text when it already predicts a substantive intent strongly
+                if full_scored["conf"] >= 0.55:
+                    intent_info = self.intents_map.get(full_top_intent, {})
+                    return PredictionResult(
+                        intent=full_top_intent,
+                        label=intent_info.get("label", full_top_intent),
+                        confidence=round(float(full_scored["conf"]), 4),
+                        is_fallback=False,
+                        response=intent_info.get("response", self.DEFAULT_FALLBACK_RESPONSE),
+                        top_predictions=self._build_top_predictions(full_scored["probs"]),
+                        preprocessing=prep,
+                    )
+
+        candidates: List[Dict[str, Any]] = []
+        if full_scored is not None and full_scored["matched"] >= 4:
+            if full_scored["cov"] >= 0.45 or full_scored["matched"] >= 6:
+                candidates.append(full_scored)
+
+        # 1. Clause-level candidates split by punctuation and Indonesian discourse pivots
+        raw_clauses = [seg.strip() for seg in self.CLAUSE_SPLIT_RE.split(raw_text) if seg and seg.strip()]
+        has_qmark = "?" in raw_text
+        clause_entries: List[tuple[str, str, bool]] = []
+        for idx_cl, raw_cl in enumerate(raw_clauses):
+            st_cl = self.preprocessor.process(raw_cl).final_text
+            if not st_cl:
+                continue
+            cl_toks = st_cl.split()
+            is_focus = (
+                (has_qmark and "?" in raw_cl)
+                or (idx_cl >= len(raw_clauses) - 2)
+                or any(tok in self.QUESTION_CUE_WORDS for tok in cl_toks)
+            )
+            clause_entries.append((raw_cl, st_cl, is_focus))
+
+        for idx_cl, (_raw_cl, st_cl, is_focus) in enumerate(clause_entries):
+            toks = self._strip_leading_openers(st_cl.split())
+            if len(toks) >= 3:
+                sc = self._score_span(" ".join(toks), vocab, is_question_focus=is_focus)
+                if sc and sc["matched"] >= 3 and sc["cov"] >= self.min_vocab_coverage:
+                    candidates.append(sc)
+            if idx_cl + 1 < len(clause_entries):
+                _next_raw, next_st, next_focus = clause_entries[idx_cl + 1]
+                pair_toks = self._strip_leading_openers((st_cl + " " + next_st).split())
+                if len(pair_toks) >= 3:
+                    sc_p = self._score_span(
+                        " ".join(pair_toks),
+                        vocab,
+                        is_question_focus=(is_focus or next_focus),
+                    )
+                    if sc_p and sc_p["matched"] >= 3 and sc_p["cov"] >= self.min_vocab_coverage:
+                        candidates.append(sc_p)
+
+        # 2. Multi-scale sliding windows + tail window
+        for win_size, stride, min_matched in ((7, 3, 3), (10, 5, 4)):
+            for start in range(0, max(1, len(stripped_full) - win_size + 1), stride):
+                win_toks = stripped_full[start : start + win_size]
+                if len(win_toks) < 4:
+                    continue
+                is_focus = (start + win_size) >= len(stripped_full) or any(
+                    tok in self.QUESTION_CUE_WORDS for tok in win_toks
+                )
+                sc_w = self._score_span(" ".join(win_toks), vocab, is_question_focus=is_focus)
+                if sc_w and sc_w["matched"] >= min_matched and sc_w["cov"] >= 0.50:
+                    candidates.append(sc_w)
+
+        tail_toks = stripped_full[-12:]
+        sc_tail = self._score_span(" ".join(tail_toks), vocab, is_question_focus=True)
+        if sc_tail and sc_tail["matched"] >= 4 and sc_tail["cov"] >= self.min_vocab_coverage:
+            candidates.append(sc_tail)
+
+        # 3. Domain-filtered tokens (only when enough known words and another candidate already matched)
+        if vocab is not None and candidates:
+            domain_only = [
+                tok for tok in stripped_full if tok in vocab and tok not in self.OPENER_WORDS
+            ]
+            if len(domain_only) >= 5 and (len(domain_only) / len(stripped_full)) >= 0.35:
+                sc_dom = self._score_span(" ".join(domain_only), vocab, is_question_focus=False)
+                if sc_dom is not None:
+                    candidates.append(sc_dom)
+
+        if not candidates:
+            return PredictionResult(
+                intent="fallback",
+                label="Di Luar Cakupan / Tidak Dikenali",
+                confidence=0.0,
+                is_fallback=True,
+                response=self.DEFAULT_FALLBACK_RESPONSE,
+                top_predictions=[],
+                preprocessing=prep,
+            )
+
+        def rank_score(item: Dict[str, Any]) -> float:
+            score = float(item["conf"])
+            if item["is_question_focus"]:
+                score += 0.08
+            if full_top_intent and item["intent"] == full_top_intent:
+                score += 0.05
+            return score
+
+        substantive = [
+            item
+            for item in candidates
+            if item["intent"] not in self.CONVERSATIONAL_INTENTS
+            and item["conf"] >= self.confidence_threshold
+        ]
+        if not substantive:
+            best_any = max(candidates, key=rank_score)
+            return PredictionResult(
+                intent="fallback",
+                label="Di Luar Cakupan / Tidak Yakin",
+                confidence=round(float(best_any["conf"]), 4),
+                is_fallback=True,
+                response=self.DEFAULT_FALLBACK_RESPONSE,
+                top_predictions=self._build_top_predictions(best_any["probs"]),
+                preprocessing=prep,
+            )
+
+        best = max(substantive, key=rank_score)
+        best_intent = str(best["intent"])
+        best_confidence = float(best["conf"])
+        intent_info = self.intents_map.get(best_intent, {})
+        return PredictionResult(
+            intent=best_intent,
+            label=intent_info.get("label", best_intent),
+            confidence=round(best_confidence, 4),
+            is_fallback=False,
+            response=intent_info.get("response", self.DEFAULT_FALLBACK_RESPONSE),
+            top_predictions=self._build_top_predictions(best["probs"]),
+            preprocessing=prep,
+        )
+
     def predict(self, text: str) -> PredictionResult:
         if self.pipeline is None:
             raise RuntimeError(
@@ -208,15 +481,25 @@ class IntentClassifier:
                 preprocessing=prep,
             )
 
-        # Check vocabulary overlap & OOV coverage for both standard TF-IDF and hybrid FeatureUnion pipelines
-        tfidf_step = self.pipeline.named_steps.get("tfidf")
-        features_step = self.pipeline.named_steps.get("features")
-        word_vec = None
+        tfidf_step, features_step, word_vec = self._get_vectorizers()
+        vocab = word_vec.vocabulary_ if (word_vec is not None and hasattr(word_vec, "vocabulary_")) else None
+        full_tokens = processed_input.split()
+
+        # Long conversational queries (> 10 stemmed tokens): extract focused clauses/windows
+        if len(full_tokens) > 10:
+            return self._predict_long_query(text, full_tokens, vocab, prep)
+
+        # Short/medium queries (<= 10 stemmed tokens)
+        target_tokens = (
+            self._strip_leading_openers(full_tokens)
+            if len(full_tokens) >= 5
+            else full_tokens
+        )
+        target_text = " ".join(target_tokens).strip() or processed_input
         zero_word_overlap = False
 
         if tfidf_step is not None:
-            word_vec = tfidf_step
-            if tfidf_step.transform([processed_input]).nnz == 0:
+            if tfidf_step.transform([target_text]).nnz == 0:
                 return PredictionResult(
                     intent="fallback",
                     label="Di Luar Cakupan / Tidak Dikenali",
@@ -227,7 +510,7 @@ class IntentClassifier:
                     preprocessing=prep,
                 )
         elif features_step is not None:
-            if features_step.transform([processed_input]).nnz == 0:
+            if features_step.transform([target_text]).nnz == 0:
                 return PredictionResult(
                     intent="fallback",
                     label="Di Luar Cakupan / Tidak Dikenali",
@@ -237,41 +520,28 @@ class IntentClassifier:
                     top_predictions=[],
                     preprocessing=prep,
                 )
-            transformers = dict(getattr(features_step, "transformer_list", []))
-            word_vec = transformers.get("word")
-            if word_vec is not None and word_vec.transform([processed_input]).nnz == 0:
+            if word_vec is not None and word_vec.transform([target_text]).nnz == 0:
                 zero_word_overlap = True
 
-        # OOV coverage guard: reject 3+ token queries where < 45% of tokens appear in the domain vocabulary
-        if word_vec is not None and hasattr(word_vec, "vocabulary_"):
-            tokens = processed_input.split()
-            if len(tokens) >= 3:
-                vocab = word_vec.vocabulary_
-                matched_tokens = sum(1 for tok in tokens if tok in vocab)
-                vocab_coverage = matched_tokens / len(tokens)
-                if vocab_coverage < self.min_vocab_coverage:
-                    return PredictionResult(
-                        intent="fallback",
-                        label="Di Luar Cakupan / Tidak Dikenali",
-                        confidence=0.0,
-                        is_fallback=True,
-                        response=self.DEFAULT_FALLBACK_RESPONSE,
-                        top_predictions=[],
-                        preprocessing=prep,
-                    )
+        # OOV coverage guard: reject 3+ token queries where < 45% of tokens appear in domain vocabulary
+        if vocab is not None and len(target_tokens) >= 3:
+            matched_tokens = sum(1 for tok in target_tokens if tok in vocab)
+            vocab_coverage = matched_tokens / len(target_tokens)
+            if vocab_coverage < self.min_vocab_coverage:
+                return PredictionResult(
+                    intent="fallback",
+                    label="Di Luar Cakupan / Tidak Dikenali",
+                    confidence=0.0,
+                    is_fallback=True,
+                    response=self.DEFAULT_FALLBACK_RESPONSE,
+                    top_predictions=[],
+                    preprocessing=prep,
+                )
 
-        probs = self.pipeline.predict_proba([processed_input])[0]
+        probs = self.pipeline.predict_proba([target_text])[0]
         classes = self.pipeline.classes_
         sorted_indices = np.argsort(probs)[::-1]
-
-        top_predictions = [
-            {
-                "intent": str(classes[idx]),
-                "label": self.intents_map.get(str(classes[idx]), {}).get("label", str(classes[idx])),
-                "confidence": round(float(probs[idx]), 4),
-            }
-            for idx in sorted_indices[:3]
-        ]
+        top_predictions = self._build_top_predictions(probs)
 
         best_idx = sorted_indices[0]
         best_intent = str(classes[best_idx])

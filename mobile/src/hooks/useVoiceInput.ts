@@ -82,10 +82,6 @@ export function useVoiceInput({
       setIsListening(false);
       try {
         await audioRecorder.stop();
-        await setAudioModeAsync({
-          allowsRecording: false,
-          playsInSilentMode: true,
-        });
         if (!sendAfterStop) {
           return;
         }
@@ -98,6 +94,15 @@ export function useVoiceInput({
       } catch {
         if (sendAfterStop) {
           onError('Gagal menyimpan rekaman suara.');
+        }
+      } finally {
+        try {
+          await setAudioModeAsync({
+            allowsRecording: false,
+            playsInSilentMode: true,
+          });
+        } catch {
+          // Abaikan jika gagal mereset audio mode
         }
       }
     },
@@ -154,6 +159,11 @@ export function useVoiceInput({
 
       if (isFinal && trimmed) {
         manualStopRef.current = true;
+        try {
+          recognition.stop();
+        } catch {
+          // Abaikan jika recognition sudah berhenti
+        }
         setIsListening(false);
         recognitionRef.current = null;
         onInterimText('');

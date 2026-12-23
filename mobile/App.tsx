@@ -83,7 +83,7 @@ function MainChatScreen() {
     'Sedang mencari informasi persyaratan...'
   );
   const [showNlpDebug, setShowNlpDebug] = useState<boolean>(false);
-  const [autoSpeak, setAutoSpeak] = useState<boolean>(true);
+  const [autoSpeak, setAutoSpeak] = useState<boolean>(false);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
 
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
@@ -432,45 +432,44 @@ function MainChatScreen() {
             }
             placeholderTextColor={COLORS.textMuted}
             multiline
-            maxLength={500}
+            maxLength={1500}
             editable={!isListening}
             onKeyPress={handleKeyPress}
             onSubmitEditing={() => {
               void handleSend();
             }}
           />
-          <TouchableOpacity
-            style={[
-              styles.micBtn,
-              isListening && styles.micBtnActive,
-              isLoading && styles.sendBtnDisabled,
-            ]}
-            onPress={handleMicPress}
-            disabled={isLoading}
-            accessibilityLabel={
-              isListening ? 'Hentikan rekaman suara' : 'Tanya dengan suara'
-            }
-          >
-            <Ionicons
-              name={isListening ? 'stop' : 'mic'}
-              size={19}
-              color="#FFFFFF"
-            />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.sendBtn,
-              (!inputText.trim() || isLoading || isListening) &&
-                styles.sendBtnDisabled,
-            ]}
-            onPress={() => {
-              void handleSend();
-            }}
-            disabled={!inputText.trim() || isLoading || isListening}
-            accessibilityLabel="Kirim pertanyaan"
-          >
-            <Ionicons name="send" size={18} color="#FFFFFF" />
-          </TouchableOpacity>
+          {inputText.trim().length > 0 && !isListening ? (
+            <TouchableOpacity
+              style={[styles.sendBtn, isLoading && styles.sendBtnDisabled]}
+              onPress={() => {
+                void handleSend();
+              }}
+              disabled={isLoading}
+              accessibilityLabel="Kirim pertanyaan"
+            >
+              <Ionicons name="send" size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.micBtn,
+                isListening && styles.micBtnActive,
+                isLoading && styles.sendBtnDisabled,
+              ]}
+              onPress={handleMicPress}
+              disabled={isLoading}
+              accessibilityLabel={
+                isListening ? 'Hentikan rekaman suara' : 'Tanya dengan suara'
+              }
+            >
+              <Ionicons
+                name={isListening ? 'stop' : 'mic'}
+                size={19}
+                color="#FFFFFF"
+              />
+            </TouchableOpacity>
+          )}
         </View>
       </KeyboardAvoidingView>
 

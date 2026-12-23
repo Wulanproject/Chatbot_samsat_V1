@@ -167,8 +167,8 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
         r_ws = await self.client.post("/api/chat", json={"message": "   \n\t  "})
         self.assertEqual(r_ws.status_code, 422)
 
-        # Too long message (> 500 chars) -> 422
-        r_long = await self.client.post("/api/chat", json={"message": "a" * 501})
+        # Too long message (> 1500 chars) -> 422
+        r_long = await self.client.post("/api/chat", json={"message": "a" * 1501})
         self.assertEqual(r_long.status_code, 422)
 
         # Punctuation / emoji only -> fallback
@@ -232,6 +232,54 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
         ]
         for query in oos_cases:
             with self.subTest(query=query):
+                resp = await self.client.post("/api/chat", json={"message": query})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["intent"], "fallback")
+                self.assertTrue(body["is_fallback"])
+
+    async def test_long_conversational_queries(self) -> None:
+        in_scope_cases = [
+            (
+                "halo min saya mau nanya dong kemarin saya lupa cek tanggal di stnk ternyata minggu depan udah waktunya bayar pajak tahunan motor beat punya saya, nah rencananya saya mau datang sendiri ke samsat sumber pagi pagi sebelum berangkat kerja biar ga kesiangan, kira kira berkas apa aja yg harus disiapin?",
+                "pajak_tahunan",
+            ),
+            (
+                "assalamualaikum admin samsat sumber, saya warga kecamatan sumber mau curhat sedikit kemarin malam waktu pulang dari rumah saudara di kuningan hujan deras banget terus tas selempang saya kebuka di jalan pas nyampe rumah baru sadar dompet dan stnk motor saya jatuh entah dimana udah dicari ga ketemu, kalau mau urus stnk hilang syaratnya apa saja ya?",
+                "stnk_hilang",
+            ),
+            (
+                "selamat pagi admin saya punya mobil avanza punya orang tua yang plat nomornya habis bulan depan jadi harus ganti kaleng 5 tahunan tapi saya bingung soalnya denger denger katanya harus bawa mobilnya buat gesek nomor rangka sama bawa map segala macem, boleh dijelasin ulang syarat lengkap perpanjangan 5 tahunan?",
+                "perpanjangan_5_tahunan",
+            ),
+            (
+                "permisi pak bu admin saya kan baru aja beli motor second merek yamaha nmax tahun 2021 dari kenalan di facebook kemarin udah transaksi cash dan ada kuitansinya tapi masih atas nama pemilik lama orang cirebon juga, nah saya pengen segera balik nama ke nama saya sendiri biar ga repot nanti pas pajak 5 tahunan, proses dan syarat balik nama gimana?",
+                "balik_nama",
+            ),
+            (
+                "permisi admin mau konsul dong, motor honda scoopy saya kan belinya kredit lewat leasing adira selama 3 tahun dan sekarang cicilannya masih kurang 8 bulan lagi jadi bpkb masih dipegang leasing, tapi stnk udah masuk ganti plat 5 tahunan, apakah bisa urus tanpa bpkb asli?",
+                "kendala_bpkb_dan_dokumen",
+            ),
+            (
+                "halo admin saya pekerja pabrik shift malam di daerah plumbon jadi pagi pagi baru selesai kerja dan tidur dulu, kalau hari kamis atau jumat saya datang siang jam 1 an apakah loket pelayanan samsat sumber masih buka atau sudah tutup istirahat?",
+                "jam_operasional",
+            ),
+        ]
+        for query, expected_intent in in_scope_cases:
+            with self.subTest(expected=expected_intent):
+                resp = await self.client.post("/api/chat", json={"message": query})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["intent"], expected_intent)
+                self.assertFalse(body["is_fallback"])
+
+        long_oos_cases = [
+            "halo selamat pagi kemarin saya liburan bareng keluarga ke bandung dan menginap di hotel daerah dago, kira-kira rekomendasi tempat makan nasi goreng dan bakso enak di sekitar cirebon apa saja ya?",
+            "permisi mau tanya nih kemarin saya beli laptop baru merk asus tapi setelah diinstal windows 11 kok layarnya sering kedip kedip biru, kira-kira cara memperbaiki error blue screen di komputer gimana ya?",
+            "halo admin saya mau bikin paspor baru untuk rencana umroh bulan depan bersama orang tua saya dari bandara soekarno hatta, syarat pembuatan paspor di kantor imigrasi cirebon apa saja ya?",
+        ]
+        for query in long_oos_cases:
+            with self.subTest(oos=query[:40]):
                 resp = await self.client.post("/api/chat", json={"message": query})
                 self.assertEqual(resp.status_code, 200)
                 body = resp.json()
