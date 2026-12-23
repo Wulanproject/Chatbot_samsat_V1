@@ -1,7 +1,7 @@
 {
   "metadata": {
     "title": "Dataset Intent Chatbot Layanan Administrasi Kendaraan Bermotor Samsat Sumber Kabupaten Cirebon",
-    "version": "1.3.0",
+    "version": "1.4.0",
     "source": "Persyaratan Administrasi & FAQ Resmi Samsat Sumber Kabupaten Cirebon"
   },
   "intents": [
@@ -547,6 +547,35 @@
         "syarat berkas bila bpkb sedang diagunkan di perusahaan pembiayaan"
       ],
       "response": "**Ketentuan BPKB, Leasing & Keaslian Dokumen**\n\n• **Apakah BPKB Harus Dibawa?** Untuk **pajak tahunan tidak perlu**, sedangkan untuk **pajak lima tahunan (ganti pelat)** wajib membawa **BPKB asli / Surat Keterangan Leasing atau Bank** beserta **fotokopi 1 rangkap**.\n• **Jika BPKB Masih di Leasing:** Pajak tahunan tetap bisa dilakukan tanpa BPKB. Untuk pajak 5 tahunan, urus peminjaman BPKB atau minta **Surat Keterangan dari pihak Leasing / Bank** terlebih dahulu.\n• **Keaslian Dokumen:** KTP, STNK, dan BPKB (bila dipersyaratkan) ditunjukkan **aslinya** lalu fotokopinya diserahkan ke petugas. Surat kuasa wajib **asli bermeterai**. Untuk pembayaran **jalur online**, tidak perlu fotokopi berkas."
+    },
+    {
+      "tag": "klarifikasi_ganti_stnk",
+      "label": "Klarifikasi Penggantian STNK",
+      "patterns": [
+        "saya mau ganti stnk",
+        "ingin mengganti stnk",
+        "cara ganti stnk",
+        "syarat ganti stnk",
+        "mau mengganti stnk kendaraan",
+        "prosedur pergantian stnk",
+        "syarat pergantian stnk motor",
+        "syarat pergantian stnk mobil",
+        "bagaimana cara mengganti stnk baru",
+        "mau bikin stnk baru",
+        "cara buat stnk baru",
+        "urus ganti stnk syaratnya apa",
+        "ganti stnk bawa apa saja",
+        "kalau mau ganti stnk harus bawa apa",
+        "penggantian stnk di samsat sumber",
+        "mau ganti lembar stnk",
+        "persyaratan ganti stnk kendaraan",
+        "ingin mengurus penggantian stnk",
+        "syarat buat stnk baru di samsat",
+        "cara urus penggantian stnk",
+        "ganti stnk motor bagaimana caranya",
+        "ganti stnk mobil syaratnya apa"
+      ],
+      "response": "Penggantian atau pengurusan **STNK** di **Samsat Sumber Kab. Cirebon** memiliki persyaratan berbeda sesuai keperluannya. Silakan pilih jenis penggantian STNK yang Anda maksud:\n\n• **STNK Hilang / Rusak** — Penerbitan duplikat STNK baru\n• **Pajak Tahunan** — Pengesahan STNK setiap 1 tahun\n• **Perpanjangan STNK 5 Tahunan (Ganti Pelat)** — Penggantian lembar STNK & pelat nomor baru\n• **Balik Nama Kendaraan (BBN)** — Pengalihan nama pemilik pada STNK\n\nKetuk salah satu pilihan di atas untuk melihat persyaratan lengkapnya."
     }
   ]
 }

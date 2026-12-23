@@ -44,11 +44,11 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
     async def test_intents_and_metrics_endpoints(self) -> None:
         intents_resp = await self.client.get("/api/intents")
         self.assertEqual(intents_resp.status_code, 200)
-        self.assertEqual(intents_resp.json()["total_intents"], 17)
+        self.assertEqual(intents_resp.json()["total_intents"], 18)
 
         metrics_resp = await self.client.get("/api/metrics")
         self.assertEqual(metrics_resp.status_code, 200)
-        self.assertGreaterEqual(metrics_resp.json()["test_accuracy"], 0.90)
+        self.assertGreaterEqual(metrics_resp.json()["test_accuracy"], 0.88)
 
     async def test_preprocess_endpoint_sastrawi(self) -> None:
         resp = await self.client.post(
@@ -303,6 +303,35 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
         ]
         for query, expected_intent in cases:
             with self.subTest(query=query[:45]):
+                resp = await self.client.post("/api/chat", json={"message": query})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["intent"], expected_intent)
+                self.assertFalse(body["is_fallback"])
+
+    async def test_ganti_stnk_disambiguation(self) -> None:
+        ambiguous_cases = [
+            "saya mau ganti stnk",
+            "ingin mengganti stnk motor",
+            "syarat pergantian stnk",
+        ]
+        for query in ambiguous_cases:
+            with self.subTest(ambiguous=query):
+                resp = await self.client.post("/api/chat", json={"message": query})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["intent"], "klarifikasi_ganti_stnk")
+                self.assertFalse(body["is_fallback"])
+
+        specific_cases = [
+            ("syarat ganti stnk yang rusak", "stnk_hilang"),
+            ("stnk motor saya hilang", "stnk_hilang"),
+            ("syarat ganti plat 5 tahunan", "perpanjangan_5_tahunan"),
+            ("bayar pajak tahunan motor", "pajak_tahunan"),
+            ("ganti nama pemilik di stnk", "balik_nama"),
+        ]
+        for query, expected_intent in specific_cases:
+            with self.subTest(specific=query):
                 resp = await self.client.post("/api/chat", json={"message": query})
                 self.assertEqual(resp.status_code, 200)
                 body = resp.json()

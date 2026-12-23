@@ -49,6 +49,7 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   isVoice?: boolean;
+  animateTyping?: boolean;
   meta?: {
     intent: string;
     label: string;

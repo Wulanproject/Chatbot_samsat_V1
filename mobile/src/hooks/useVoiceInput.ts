@@ -8,6 +8,8 @@ import {
 } from 'expo-audio';
 
 export const MAX_RECORDING_SECONDS = 30;
+const WAVE_BAR_COUNT = 14;
+const IDLE_LEVELS: number[] = Array(WAVE_BAR_COUNT).fill(0.14);
 
 interface BrowserSpeechRecognition {
   lang: string;
@@ -36,6 +38,19 @@ interface UseVoiceInputOptions {
   onError: (message: string) => void;
 }
 
+function buildSymmetricWave(amplitude: number, phase: number): number[] {
+  const half = WAVE_BAR_COUNT / 2;
+  const levels: number[] = [];
+  for (let i = 0; i < WAVE_BAR_COUNT; i++) {
+    const dist = Math.abs(i - (half - 0.5)) / half;
+    const envelope = Math.max(0.22, 1 - dist * 0.78);
+    const ripple = 0.78 + 0.22 * Math.sin(phase + i * 0.85);
+    const val = Math.max(0.14, Math.min(1, 0.12 + amplitude * envelope * ripple));
+    levels.push(val);
+  }
+  return levels;
+}
+
 export function useVoiceInput({
   onInterimText,
   onFinalText,
@@ -44,13 +59,24 @@ export function useVoiceInput({
 }: UseVoiceInputOptions) {
   const [isListening, setIsListening] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [audioLevels, setAudioLevels] = useState<number[]>(IDLE_LEVELS);
 
-  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const audioRecorder = useAudioRecorder({
+    ...RecordingPresets.HIGH_QUALITY,
+    isMeteringEnabled: true,
+  });
+
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const finalTranscriptRef = useRef<string>('');
   const manualStopRef = useRef<boolean>(false);
   const cancelledRef = useRef<boolean>(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const meteringRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const energyBoostRef = useRef<number>(0);
+  const phaseRef = useRef<number>(0);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current) {
@@ -60,9 +86,120 @@ export function useVoiceInput({
     setRecordingSeconds(0);
   }, []);
 
+  const stopWaveform = useCallback(() => {
+    if (meteringRef.current) {
+      clearInterval(meteringRef.current);
+      meteringRef.current = null;
+    }
+    if (rafRef.current !== null) {
+      const cancelRaf = (
+        globalThis as unknown as { cancelAnimationFrame?: (id: number) => void }
+      ).cancelAnimationFrame;
+      cancelRaf?.(rafRef.current);
+      rafRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => undefined);
+      audioCtxRef.current = null;
+    }
+    energyBoostRef.current = 0;
+    setAudioLevels(IDLE_LEVELS);
+  }, []);
+
+  const startWebWaveform = useCallback(async () => {
+    stopWaveform();
+    const g = globalThis as unknown as {
+      navigator?: {
+        mediaDevices?: {
+          getUserMedia?: (c: MediaStreamConstraints) => Promise<MediaStream>;
+        };
+      };
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+      requestAnimationFrame?: (cb: FrameRequestCallback) => number;
+    };
+
+    const reqRaf = g.requestAnimationFrame;
+    const AudioCtxCtor = g.AudioContext || g.webkitAudioContext;
+    const mediaDevices = g.navigator?.mediaDevices;
+
+    // 1. Live Web Audio API frequency analyser
+    if (mediaDevices?.getUserMedia && AudioCtxCtor && reqRaf) {
+      try {
+        const stream = await mediaDevices.getUserMedia({ audio: true });
+        if (cancelledRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        mediaStreamRef.current = stream;
+        const ctx = new AudioCtxCtor();
+        audioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+
+        const freqData = new Uint8Array(analyser.frequencyBinCount);
+        const half = WAVE_BAR_COUNT / 2;
+        let lastFrameTime = 0;
+
+        const draw = (time: number) => {
+          if (cancelledRef.current) return;
+          if (time - lastFrameTime >= 35) {
+            lastFrameTime = time;
+            analyser.getByteFrequencyData(freqData);
+            const bars: number[] = [];
+            for (let i = 0; i < WAVE_BAR_COUNT; i++) {
+              const mirrored = i < half ? half - 1 - i : i - half;
+              const binIdx = Math.min(freqData.length - 1, mirrored + 1);
+              const raw = freqData[binIdx] / 255;
+              // Slightly amplify speech frequencies so quiet voices still animate cleanly
+              const scaled = Math.max(0.14, Math.min(1, 0.14 + Math.pow(raw, 0.85) * 1.15));
+              bars.push(scaled);
+            }
+            setAudioLevels(bars);
+          }
+          rafRef.current = reqRaf(draw);
+        };
+        rafRef.current = reqRaf(draw);
+        return;
+      } catch {
+        // Fall through ke gelombang reaktif SpeechRecognition bila mic eksklusif (mis. iOS Safari)
+      }
+    }
+
+    // 2. Fallback organik yang merespons energi hasil transkripsi suara interim
+    meteringRef.current = setInterval(() => {
+      phaseRef.current += 0.48;
+      energyBoostRef.current = Math.max(0.12, energyBoostRef.current * 0.86);
+      setAudioLevels(buildSymmetricWave(energyBoostRef.current, phaseRef.current));
+    }, 65);
+  }, [stopWaveform]);
+
+  const startNativeWaveform = useCallback(() => {
+    stopWaveform();
+    meteringRef.current = setInterval(() => {
+      phaseRef.current += 0.45;
+      try {
+        const status = audioRecorder.getStatus();
+        const db = typeof status.metering === 'number' ? status.metering : -55;
+        const normalized = Math.max(0.08, Math.min(1, (db + 55) / 55));
+        setAudioLevels(buildSymmetricWave(normalized, phaseRef.current));
+      } catch {
+        setAudioLevels(buildSymmetricWave(0.15, phaseRef.current));
+      }
+    }, 75);
+  }, [audioRecorder, stopWaveform]);
+
   useEffect(() => {
     return () => {
       clearTimer();
+      stopWaveform();
       cancelledRef.current = true;
       try {
         recognitionRef.current?.abort?.();
@@ -74,11 +211,12 @@ export function useVoiceInput({
         audioRecorder.stop().catch(() => undefined);
       }
     };
-  }, [audioRecorder, clearTimer]);
+  }, [audioRecorder, clearTimer, stopWaveform]);
 
   const stopNativeRecording = useCallback(
     async (sendAfterStop = true) => {
       clearTimer();
+      stopWaveform();
       setIsListening(false);
       try {
         await audioRecorder.stop();
@@ -106,7 +244,7 @@ export function useVoiceInput({
         }
       }
     },
-    [audioRecorder, clearTimer, onAudioRecorded, onError]
+    [audioRecorder, clearTimer, onAudioRecorded, onError, stopWaveform]
   );
 
   const startWebListening = useCallback(() => {
@@ -141,6 +279,7 @@ export function useVoiceInput({
     finalTranscriptRef.current = '';
     manualStopRef.current = false;
     cancelledRef.current = false;
+    energyBoostRef.current = 0.25;
 
     recognition.onresult = (event) => {
       if (cancelledRef.current) return;
@@ -155,6 +294,7 @@ export function useVoiceInput({
       }
       const trimmed = combined.trim();
       finalTranscriptRef.current = trimmed;
+      energyBoostRef.current = Math.min(1, 0.55 + Math.min(0.45, trimmed.length * 0.015));
       onInterimText(trimmed);
 
       if (isFinal && trimmed) {
@@ -164,6 +304,7 @@ export function useVoiceInput({
         } catch {
           // Abaikan jika recognition sudah berhenti
         }
+        stopWaveform();
         setIsListening(false);
         recognitionRef.current = null;
         onInterimText('');
@@ -172,6 +313,7 @@ export function useVoiceInput({
     };
 
     recognition.onerror = (event) => {
+      stopWaveform();
       setIsListening(false);
       recognitionRef.current = null;
       if (cancelledRef.current) return;
@@ -186,6 +328,7 @@ export function useVoiceInput({
     };
 
     recognition.onend = () => {
+      stopWaveform();
       setIsListening(false);
       recognitionRef.current = null;
       const leftover = finalTranscriptRef.current.trim();
@@ -199,12 +342,14 @@ export function useVoiceInput({
       recognitionRef.current = recognition;
       setIsListening(true);
       recognition.start();
+      void startWebWaveform();
     } catch {
+      stopWaveform();
       setIsListening(false);
       recognitionRef.current = null;
       onError('Tidak dapat memulai mikrofon browser.');
     }
-  }, [onError, onFinalText, onInterimText]);
+  }, [onError, onFinalText, onInterimText, startWebWaveform, stopWaveform]);
 
   const stopWebListening = useCallback(() => {
     manualStopRef.current = true;
@@ -213,18 +358,20 @@ export function useVoiceInput({
       recognitionRef.current.stop();
       recognitionRef.current = null;
     }
+    stopWaveform();
     setIsListening(false);
     if (leftover && !cancelledRef.current) {
       onInterimText('');
       onFinalText(leftover);
     }
-  }, [onFinalText, onInterimText]);
+  }, [onFinalText, onInterimText, stopWaveform]);
 
   const cancelVoice = useCallback(async () => {
     cancelledRef.current = true;
     manualStopRef.current = true;
     finalTranscriptRef.current = '';
     onInterimText('');
+    stopWaveform();
 
     if (Platform.OS === 'web') {
       try {
@@ -239,7 +386,7 @@ export function useVoiceInput({
     }
 
     await stopNativeRecording(false);
-  }, [onInterimText, stopNativeRecording]);
+  }, [onInterimText, stopNativeRecording, stopWaveform]);
 
   const startNativeRecording = useCallback(async () => {
     try {
@@ -261,6 +408,7 @@ export function useVoiceInput({
       audioRecorder.record();
       setIsListening(true);
       setRecordingSeconds(0);
+      startNativeWaveform();
 
       let elapsed = 0;
       clearTimer();
@@ -273,10 +421,18 @@ export function useVoiceInput({
       }, 1000);
     } catch {
       clearTimer();
+      stopWaveform();
       setIsListening(false);
       onError('Gagal memulai perekaman suara di perangkat.');
     }
-  }, [audioRecorder, clearTimer, onError, stopNativeRecording]);
+  }, [
+    audioRecorder,
+    clearTimer,
+    onError,
+    startNativeWaveform,
+    stopNativeRecording,
+    stopWaveform,
+  ]);
 
   const toggleVoice = useCallback(async () => {
     if (Platform.OS === 'web') {
@@ -304,6 +460,7 @@ export function useVoiceInput({
   return {
     isListening,
     recordingSeconds,
+    audioLevels,
     toggleVoice,
     cancelVoice,
   };

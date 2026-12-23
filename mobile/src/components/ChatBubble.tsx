@@ -1,5 +1,13 @@
-import React from 'react';
-import { Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { ChatMessage } from '../types/chat';
@@ -11,6 +19,8 @@ interface ChatBubbleProps {
   disabled?: boolean;
   isSpeaking?: boolean;
   onToggleSpeak?: (messageId: string, text: string) => void;
+  onTypingComplete?: (messageId: string) => void;
+  onTypingProgress?: () => void;
 }
 
 const CLICKABLE_MENU_INTENTS = new Set([
@@ -18,6 +28,7 @@ const CLICKABLE_MENU_INTENTS = new Set([
   'menu_layanan',
   'fallback',
   'info_cek_fisik',
+  'klarifikasi_ganti_stnk',
 ]);
 
 const SERVICE_LINK_RULES: { match: RegExp; query: string }[] = [
@@ -68,12 +79,42 @@ function matchClickableService(
 }
 
 /**
+ * Menghindari flicker tanda markdown yang belum tertutup saat animasi mengetik berlangsung.
+ */
+function sanitizePartialMarkdown(partial: string): string {
+  let clean = partial;
+  const boldMarkers = (clean.match(/\*\*/g) || []).length;
+  if (boldMarkers % 2 === 1) {
+    const idx = clean.lastIndexOf('**');
+    if (idx !== -1) {
+      clean = clean.slice(0, idx) + clean.slice(idx + 2);
+    }
+  }
+  const codeMarkers = (clean.match(/`/g) || []).length;
+  if (codeMarkers % 2 === 1) {
+    const idx = clean.lastIndexOf('`');
+    if (idx !== -1) {
+      clean = clean.slice(0, idx) + clean.slice(idx + 1);
+    }
+  }
+  const starCount = (clean.replace(/\*\*/g, '').match(/\*/g) || []).length;
+  if (starCount % 2 === 1) {
+    const idx = clean.lastIndexOf('*');
+    if (idx !== -1) {
+      clean = clean.slice(0, idx) + clean.slice(idx + 1);
+    }
+  }
+  return clean;
+}
+
+/**
  * Merender teks markdown sederhana (**bold**, *italic*, dan `code`) serta tautan WhatsApp resmi.
  */
-const FormattedText: React.FC<{ text: string; isUser: boolean }> = ({
-  text,
-  isUser,
-}) => {
+const FormattedText: React.FC<{
+  text: string;
+  isUser: boolean;
+  showCursor?: boolean;
+}> = ({ text, isUser, showCursor }) => {
   const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return (
     <Text style={[styles.messageText, isUser ? styles.userText : styles.botText]}>
@@ -118,6 +159,7 @@ const FormattedText: React.FC<{ text: string; isUser: boolean }> = ({
         }
         return <Text key={idx}>{part}</Text>;
       })}
+      {showCursor && <Text style={styles.typingCursor}> ▌</Text>}
     </Text>
   );
 };
@@ -190,33 +232,111 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
   disabled,
   isSpeaking,
   onToggleSpeak,
+  onTypingComplete,
+  onTypingProgress,
 }) => {
   const isUser = message.sender === 'user';
+  const shouldAnimate = Boolean(message.animateTyping && !isUser && !message.isError);
+
+  const [revealedCount, setRevealedCount] = useState<number>(
+    shouldAnimate ? 0 : message.text.length
+  );
+  const completedRef = useRef<boolean>(!shouldAnimate);
+  const onCompleteRef = useRef(onTypingComplete);
+  const onProgressRef = useRef(onTypingProgress);
+
+  useEffect(() => {
+    onCompleteRef.current = onTypingComplete;
+    onProgressRef.current = onTypingProgress;
+  }, [onTypingComplete, onTypingProgress]);
+
+  useEffect(() => {
+    if (!shouldAnimate) {
+      completedRef.current = true;
+      setRevealedCount(message.text.length);
+      return;
+    }
+
+    completedRef.current = false;
+    setRevealedCount(0);
+
+    const fullText = message.text;
+    const total = fullText.length;
+    const baseStep = Math.max(4, Math.ceil(total / 55));
+    let cursor = 0;
+    let tick = 0;
+
+    const interval = setInterval(() => {
+      cursor = Math.min(total, cursor + baseStep);
+      // Rapikan ke batas spasi terdekat agar kata tidak terpotong kasar
+      if (cursor < total) {
+        const nextSpace = fullText.indexOf(' ', cursor);
+        if (nextSpace !== -1 && nextSpace - cursor <= 8) {
+          cursor = nextSpace + 1;
+        }
+      }
+      setRevealedCount(cursor);
+      tick += 1;
+      if (tick % 4 === 0) {
+        onProgressRef.current?.();
+      }
+      if (cursor >= total) {
+        clearInterval(interval);
+        if (!completedRef.current) {
+          completedRef.current = true;
+          onCompleteRef.current?.(message.id);
+        }
+      }
+    }, 22);
+
+    return () => {
+      clearInterval(interval);
+    };
+  }, [message.id, message.text, shouldAnimate]);
+
+  const isTypingNow = shouldAnimate && revealedCount < message.text.length;
+
+  const handleSkipTyping = () => {
+    if (!isTypingNow) return;
+    completedRef.current = true;
+    setRevealedCount(message.text.length);
+    onTypingComplete?.(message.id);
+  };
+
   const allowServiceLinks =
     message.id === 'welcome-1' ||
     (message.meta !== undefined && CLICKABLE_MENU_INTENTS.has(message.meta.intent));
 
+  const renderedContent = isUser ? (
+    <FormattedText text={message.text} isUser />
+  ) : isTypingNow ? (
+    <FormattedText
+      text={sanitizePartialMarkdown(message.text.slice(0, revealedCount))}
+      isUser={false}
+      showCursor
+    />
+  ) : (
+    <BotRichContent
+      text={message.text}
+      allowServiceLinks={allowServiceLinks}
+      onSelectQuery={onSelectQuery}
+      disabled={disabled}
+    />
+  );
+
   return (
     <View style={[styles.row, isUser ? styles.rowUser : styles.rowBot]}>
-      <View
+      <Pressable
+        onPress={isTypingNow ? handleSkipTyping : undefined}
         style={[
           styles.bubble,
           isUser ? styles.userBubble : styles.botBubble,
           message.isError && styles.errorBubble,
         ]}
       >
-        {isUser ? (
-          <FormattedText text={message.text} isUser />
-        ) : (
-          <BotRichContent
-            text={message.text}
-            allowServiceLinks={allowServiceLinks}
-            onSelectQuery={onSelectQuery}
-            disabled={disabled}
-          />
-        )}
+        {renderedContent}
 
-        {!isUser && showNlpDebug && message.meta && (
+        {!isUser && !isTypingNow && showNlpDebug && message.meta && (
           <View style={styles.nlpBox}>
             <Text style={styles.nlpTitle}>
               Analisis Sastrawi &amp; Klasifikasi SVM
@@ -251,7 +371,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
         )}
 
         <View style={styles.footerRow}>
-          {!isUser && message.meta && (
+          {!isUser && !isTypingNow && message.meta && (
             <View
               style={[
                 styles.intentPill,
@@ -268,7 +388,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
               </Text>
             </View>
           )}
-          {!isUser && !message.isError && onToggleSpeak && (
+          {!isUser && !isTypingNow && !message.isError && onToggleSpeak && (
             <TouchableOpacity
               style={[styles.speakBtn, isSpeaking && styles.speakBtnActive]}
               onPress={() => onToggleSpeak(message.id, message.text)}
@@ -311,7 +431,7 @@ export const ChatBubble: React.FC<ChatBubbleProps> = ({
             </Text>
           </View>
         </View>
-      </View>
+      </Pressable>
     </View>
   );
 };
@@ -386,6 +506,10 @@ const styles = StyleSheet.create({
   },
   botText: {
     color: COLORS.textPrimary,
+  },
+  typingCursor: {
+    color: COLORS.primary,
+    fontWeight: '700',
   },
   codeText: {
     fontFamily: Platform.select({

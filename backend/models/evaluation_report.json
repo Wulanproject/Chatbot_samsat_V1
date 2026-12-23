@@ -4,69 +4,64 @@
   "use_char_ngrams": true,
   "confidence_threshold": 0.35,
   "min_vocab_coverage": 0.45,
-  "data_hash": "4539e53d3cbf23cc2b570c4c6da394b0a5dcb313a827e4c75704ade9e0f4c290",
-  "raw_samples": 424,
-  "unique_samples": 411,
-  "duplicates_removed": 13,
-  "total_samples": 411,
-  "train_samples": 328,
-  "test_samples": 83,
-  "total_intents": 17,
+  "data_hash": "836a333da5c86df628f8aa97ad97643ab198cb77d335745f3f56a7746291b7a3",
+  "raw_samples": 446,
+  "unique_samples": 430,
+  "duplicates_removed": 16,
+  "total_samples": 430,
+  "train_samples": 344,
+  "test_samples": 86,
+  "total_intents": 18,
   "intent_distribution": {
-    "stnk_hilang": 30,
     "cek_pajak_dan_biaya": 30,
+    "stnk_hilang": 30,
     "lokasi_samsat": 27,
     "waktu_dan_antrean": 27,
     "mutasi_keluar": 25,
-    "perpanjangan_5_tahunan": 25,
     "menu_layanan": 25,
+    "perpanjangan_5_tahunan": 25,
     "pajak_tahunan": 25,
     "info_cek_fisik": 24,
-    "balik_nama": 24,
     "bayar_pajak_online": 24,
-    "kendala_bpkb_dan_dokumen": 23,
+    "balik_nama": 24,
     "jam_operasional": 23,
+    "kendala_bpkb_dan_dokumen": 23,
     "salam": 22,
     "syarat_pajak_umum": 22,
     "kendala_ktp_dan_perwakilan": 20,
+    "klarifikasi_ganti_stnk": 19,
     "terima_kasih": 15
   },
-  "test_accuracy": 0.9157,
-  "test_precision_macro": 0.9161,
-  "test_recall_macro": 0.9088,
-  "test_f1_macro": 0.906,
-  "cv_accuracy_mean": 0.8709,
-  "cv_accuracy_std": 0.0534,
-  "oos_rejection_rate": 0.9333,
+  "test_accuracy": 0.8953,
+  "test_precision_macro": 0.9151,
+  "test_recall_macro": 0.8981,
+  "test_f1_macro": 0.8976,
+  "cv_accuracy_mean": 0.8744,
+  "cv_accuracy_std": 0.0639,
+  "oos_rejection_rate": 1.0,
   "oos_evaluation": {
     "threshold": 0.35,
-    "in_scope_accuracy_with_fallback": 0.7952,
-    "oos_rejection_rate": 0.9333,
-    "oos_rejected": 14,
+    "in_scope_accuracy_with_fallback": 0.7907,
+    "oos_rejection_rate": 1.0,
+    "oos_rejected": 15,
     "oos_total": 15,
-    "oos_accepted_examples": [
-      "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.43)"
-    ],
+    "oos_accepted_examples": [],
     "sweep": [
       {
         "threshold": 0.35,
-        "in_scope_accuracy_with_fallback": 0.7952,
-        "oos_rejection_rate": 0.9333,
-        "oos_rejected": 14,
+        "in_scope_accuracy_with_fallback": 0.7907,
+        "oos_rejection_rate": 1.0,
+        "oos_rejected": 15,
         "oos_total": 15,
-        "oos_accepted_examples": [
-          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.43)"
-        ]
+        "oos_accepted_examples": []
       },
       {
         "threshold": 0.4,
-        "in_scope_accuracy_with_fallback": 0.7831,
-        "oos_rejection_rate": 0.9333,
-        "oos_rejected": 14,
+        "in_scope_accuracy_with_fallback": 0.7674,
+        "oos_rejection_rate": 1.0,
+        "oos_rejected": 15,
         "oos_total": 15,
-        "oos_accepted_examples": [
-          "berapa tarif tol cipali dari jakarta ke cirebon -> cek_pajak_dan_biaya (0.43)"
-        ]
+        "oos_accepted_examples": []
       }
     ]
   },
@@ -78,9 +73,9 @@
       "support": 5.0
     },
     "bayar_pajak_online": {
-      "precision": 0.8333333333333334,
+      "precision": 0.625,
       "recall": 1.0,
-      "f1-score": 0.9090909090909091,
+      "f1-score": 0.7692307692307693,
       "support": 5.0
     },
     "cek_pajak_dan_biaya": {
@@ -109,62 +104,68 @@
     },
     "kendala_ktp_dan_perwakilan": {
       "precision": 1.0,
+      "recall": 0.75,
+      "f1-score": 0.8571428571428571,
+      "support": 4.0
+    },
+    "klarifikasi_ganti_stnk": {
+      "precision": 1.0,
       "recall": 1.0,
       "f1-score": 1.0,
       "support": 4.0
     },
     "lokasi_samsat": {
-      "precision": 0.8571428571428571,
-      "recall": 1.0,
-      "f1-score": 0.9230769230769231,
-      "support": 6.0
+      "precision": 0.8,
+      "recall": 0.8,
+      "f1-score": 0.8,
+      "support": 5.0
     },
     "menu_layanan": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 5.0
-    },
-    "mutasi_keluar": {
-      "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
-      "support": 5.0
-    },
-    "pajak_tahunan": {
       "precision": 0.8333333333333334,
       "recall": 1.0,
       "f1-score": 0.9090909090909091,
       "support": 5.0
     },
-    "perpanjangan_5_tahunan": {
+    "mutasi_keluar": {
       "precision": 1.0,
       "recall": 0.8,
       "f1-score": 0.8888888888888888,
       "support": 5.0
     },
+    "pajak_tahunan": {
+      "precision": 0.7142857142857143,
+      "recall": 1.0,
+      "f1-score": 0.8333333333333334,
+      "support": 5.0
+    },
+    "perpanjangan_5_tahunan": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 5.0
+    },
     "salam": {
-      "precision": 0.75,
-      "recall": 0.75,
-      "f1-score": 0.75,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
       "support": 4.0
     },
     "stnk_hilang": {
       "precision": 1.0,
-      "recall": 1.0,
-      "f1-score": 1.0,
+      "recall": 0.8333333333333334,
+      "f1-score": 0.9090909090909091,
       "support": 6.0
     },
     "syarat_pajak_umum": {
-      "precision": 0.8,
-      "recall": 1.0,
-      "f1-score": 0.8888888888888888,
+      "precision": 1.0,
+      "recall": 0.75,
+      "f1-score": 0.8571428571428571,
       "support": 4.0
     },
     "terima_kasih": {
       "precision": 1.0,
-      "recall": 0.6666666666666666,
-      "f1-score": 0.8,
+      "recall": 1.0,
+      "f1-score": 1.0,
       "support": 3.0
     },
     "waktu_dan_antrean": {
@@ -173,18 +174,18 @@
       "f1-score": 1.0,
       "support": 5.0
     },
-    "accuracy": 0.9156626506024096,
+    "accuracy": 0.8953488372093024,
     "macro avg": {
-      "precision": 0.9161064425770309,
-      "recall": 0.9088235294117647,
-      "f1-score": 0.9060217560217559,
-      "support": 83.0
+      "precision": 0.9151455026455027,
+      "recall": 0.8981481481481483,
+      "f1-score": 0.8976252142918809,
+      "support": 86.0
     },
     "weighted avg": {
-      "precision": 0.9157773952954676,
-      "recall": 0.9156626506024096,
-      "f1-score": 0.909992417221333,
-      "support": 83.0
+      "precision": 0.9092607973421927,
+      "recall": 0.8953488372093024,
+      "f1-score": 0.8931907885396257,
+      "support": 86.0
     }
   },
   "ablation_comparison": [
@@ -193,23 +194,23 @@
       "kernel": "linear",
       "C": 1.5,
       "use_char_ngrams": false,
-      "test_accuracy": 0.8795,
-      "test_precision_macro": 0.9033,
-      "test_recall_macro": 0.8667,
-      "test_f1_macro": 0.8716,
-      "cv_accuracy_mean": 0.8442,
-      "cv_accuracy_std": 0.0391
+      "test_accuracy": 0.8721,
+      "test_precision_macro": 0.9065,
+      "test_recall_macro": 0.8704,
+      "test_f1_macro": 0.8699,
+      "cv_accuracy_mean": 0.8419,
+      "cv_accuracy_std": 0.0393
     },
     {
       "scenario": "Stemming Sastrawi + SVM Linear",
       "kernel": "linear",
       "C": 1.5,
       "use_char_ngrams": false,
-      "test_accuracy": 0.8916,
-      "test_precision_macro": 0.9121,
-      "test_recall_macro": 0.8814,
-      "test_f1_macro": 0.8867,
-      "cv_accuracy_mean": 0.8661,
+      "test_accuracy": 0.8721,
+      "test_precision_macro": 0.9056,
+      "test_recall_macro": 0.8731,
+      "test_f1_macro": 0.8741,
+      "cv_accuracy_mean": 0.8698,
       "cv_accuracy_std": 0.0604
     },
     {
@@ -217,24 +218,24 @@
       "kernel": "linear",
       "C": 1.5,
       "use_char_ngrams": true,
-      "test_accuracy": 0.9157,
-      "test_precision_macro": 0.9161,
-      "test_recall_macro": 0.9088,
-      "test_f1_macro": 0.906,
-      "cv_accuracy_mean": 0.8709,
-      "cv_accuracy_std": 0.0534
+      "test_accuracy": 0.8953,
+      "test_precision_macro": 0.9151,
+      "test_recall_macro": 0.8981,
+      "test_f1_macro": 0.8976,
+      "cv_accuracy_mean": 0.8744,
+      "cv_accuracy_std": 0.0639
     },
     {
       "scenario": "Stemming Sastrawi + SVM RBF",
       "kernel": "rbf",
       "C": 2.0,
       "use_char_ngrams": false,
-      "test_accuracy": 0.8434,
-      "test_precision_macro": 0.8606,
-      "test_recall_macro": 0.8255,
-      "test_f1_macro": 0.8265,
-      "cv_accuracy_mean": 0.8344,
-      "cv_accuracy_std": 0.05
+      "test_accuracy": 0.8605,
+      "test_precision_macro": 0.8935,
+      "test_recall_macro": 0.8593,
+      "test_f1_macro": 0.8596,
+      "cv_accuracy_mean": 0.8372,
+      "cv_accuracy_std": 0.054
     }
   ],
   "artifacts": {

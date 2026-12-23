@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +20,8 @@ import { Header } from './src/components/Header';
 import { InstallBanner } from './src/components/InstallBanner';
 import { QuickActions } from './src/components/QuickActions';
 import { ServerConfigModal } from './src/components/ServerConfigModal';
+import { TypingIndicator } from './src/components/TypingIndicator';
+import { VoiceWaveform } from './src/components/VoiceWaveform';
 import {
   ApiHttpError,
   checkBackendHealth,
@@ -28,10 +29,7 @@ import {
   sendChatMessage,
   sendVoiceChat,
 } from './src/services/api';
-import {
-  MAX_RECORDING_SECONDS,
-  useVoiceInput,
-} from './src/hooks/useVoiceInput';
+import { useVoiceInput } from './src/hooks/useVoiceInput';
 import { useTextToSpeech } from './src/hooks/useTextToSpeech';
 import { usePwaInstall } from './src/hooks/usePwaInstall';
 import { loadSettings, saveSettings } from './src/utils/storage';
@@ -103,6 +101,7 @@ function MainChatScreen() {
         sender: 'bot',
         text: res.reply,
         timestamp: formatTime(),
+        animateTyping: true,
         meta: {
           intent: res.intent,
           label: res.label,
@@ -115,6 +114,20 @@ function MainChatScreen() {
     },
     [nextId]
   );
+
+  const handleTypingComplete = useCallback((messageId: string) => {
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId && m.animateTyping
+          ? { ...m, animateTyping: false }
+          : m
+      )
+    );
+  }, []);
+
+  const handleTypingProgress = useCallback(() => {
+    flatListRef.current?.scrollToEnd({ animated: false });
+  }, []);
 
   const appendErrorMessage = useCallback(
     (errorText: string) => {
@@ -182,8 +195,11 @@ function MainChatScreen() {
         isVoice,
       };
 
-      setMessages((prev) => [...prev, userMsg]);
-      setLoadingLabel('Sedang mencari informasi persyaratan...');
+      setMessages((prev) => [
+        ...prev.map((m) => (m.animateTyping ? { ...m, animateTyping: false } : m)),
+        userMsg,
+      ]);
+      setLoadingLabel('Sedang mengetik...');
       setIsLoading(true);
 
       try {
@@ -240,7 +256,11 @@ function MainChatScreen() {
           isVoice: true,
         };
         const botMsg = buildBotMessage(res);
-        setMessages((prev) => [...prev, userMsg, botMsg]);
+        setMessages((prev) => [
+          ...prev.map((m) => (m.animateTyping ? { ...m, animateTyping: false } : m)),
+          userMsg,
+          botMsg,
+        ]);
         if (autoSpeak) {
           speak(botMsg.id, botMsg.text);
         }
@@ -270,7 +290,7 @@ function MainChatScreen() {
     ]
   );
 
-  const { isListening, recordingSeconds, toggleVoice, cancelVoice } =
+  const { isListening, recordingSeconds, audioLevels, toggleVoice, cancelVoice } =
     useVoiceInput({
       onInterimText: (text) => setInputText(text),
       onFinalText: (text) => {
@@ -373,8 +393,13 @@ function MainChatScreen() {
               disabled={isLoading}
               isSpeaking={speakingMessageId === item.id}
               onToggleSpeak={(id, txt) => speak(id, txt)}
+              onTypingComplete={handleTypingComplete}
+              onTypingProgress={handleTypingProgress}
             />
           )}
+          ListFooterComponent={
+            isLoading ? <TypingIndicator label={loadingLabel} /> : undefined
+          }
           contentContainerStyle={styles.listContent}
           onContentSizeChange={() =>
             flatListRef.current?.scrollToEnd({ animated: true })
@@ -384,32 +409,12 @@ function MainChatScreen() {
           }
         />
 
-        {isLoading && (
-          <View style={styles.typingBar}>
-            <ActivityIndicator size="small" color={COLORS.primary} />
-            <Text style={styles.typingText}>{loadingLabel}</Text>
-          </View>
-        )}
-
-        {isListening && (
-          <View style={styles.listeningBar}>
-            <View style={styles.listeningDot} />
-            <Text style={styles.listeningText}>
-              {Platform.OS === 'web'
-                ? 'Mendengarkan suara Anda... Silakan berbicara.'
-                : `Merekam ${formatDuration(recordingSeconds)} / ${formatDuration(
-                    MAX_RECORDING_SECONDS
-                  )} — ketuk merah untuk kirim.`}
+        {isListening && Platform.OS === 'web' && inputText.trim().length > 0 && (
+          <View style={styles.interimBar}>
+            <Ionicons name="mic-outline" size={14} color={COLORS.primary} />
+            <Text style={styles.interimText} numberOfLines={2}>
+              {inputText}
             </Text>
-            <TouchableOpacity
-              style={styles.cancelVoiceBtn}
-              onPress={() => {
-                void cancelVoice();
-              }}
-              accessibilityLabel="Batalkan rekaman suara"
-            >
-              <Text style={styles.cancelVoiceText}>Batal</Text>
-            </TouchableOpacity>
           </View>
         )}
 
@@ -421,54 +426,72 @@ function MainChatScreen() {
         />
 
         <View style={styles.inputBar}>
-          <TextInput
-            style={styles.textInput}
-            value={inputText}
-            onChangeText={setInputText}
-            placeholder={
-              isListening
-                ? 'Mendengarkan suara...'
-                : 'Ketik atau tekan mikrofon untuk bertanya...'
-            }
-            placeholderTextColor={COLORS.textMuted}
-            multiline
-            maxLength={1500}
-            editable={!isListening}
-            onKeyPress={handleKeyPress}
-            onSubmitEditing={() => {
-              void handleSend();
-            }}
-          />
-          {inputText.trim().length > 0 && !isListening ? (
-            <TouchableOpacity
-              style={[styles.sendBtn, isLoading && styles.sendBtnDisabled]}
-              onPress={() => {
-                void handleSend();
-              }}
-              disabled={isLoading}
-              accessibilityLabel="Kirim pertanyaan"
-            >
-              <Ionicons name="send" size={18} color="#FFFFFF" />
-            </TouchableOpacity>
+          {isListening ? (
+            <View style={styles.voicePill}>
+              <TouchableOpacity
+                style={styles.voiceCancelBtn}
+                onPress={() => {
+                  void cancelVoice();
+                }}
+                accessibilityLabel="Batalkan rekaman suara"
+              >
+                <Ionicons name="close" size={19} color={COLORS.textSecondary} />
+              </TouchableOpacity>
+              <VoiceWaveform levels={audioLevels} />
+              {Platform.OS !== 'web' && (
+                <Text style={styles.voiceTimer}>
+                  {formatDuration(recordingSeconds)}
+                </Text>
+              )}
+              <TouchableOpacity
+                style={[
+                  styles.voiceSendBtn,
+                  isLoading && styles.sendBtnDisabled,
+                ]}
+                onPress={handleMicPress}
+                disabled={isLoading}
+                accessibilityLabel="Kirim pertanyaan suara"
+              >
+                <Ionicons name="send" size={16} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
           ) : (
-            <TouchableOpacity
-              style={[
-                styles.micBtn,
-                isListening && styles.micBtnActive,
-                isLoading && styles.sendBtnDisabled,
-              ]}
-              onPress={handleMicPress}
-              disabled={isLoading}
-              accessibilityLabel={
-                isListening ? 'Hentikan rekaman suara' : 'Tanya dengan suara'
-              }
-            >
-              <Ionicons
-                name={isListening ? 'stop' : 'mic'}
-                size={19}
-                color="#FFFFFF"
+            <>
+              <TextInput
+                style={styles.textInput}
+                value={inputText}
+                onChangeText={setInputText}
+                placeholder="Ketik atau tekan mikrofon untuk bertanya..."
+                placeholderTextColor={COLORS.textMuted}
+                multiline
+                maxLength={1500}
+                onKeyPress={handleKeyPress}
+                onSubmitEditing={() => {
+                  void handleSend();
+                }}
               />
-            </TouchableOpacity>
+              {inputText.trim().length > 0 ? (
+                <TouchableOpacity
+                  style={[styles.sendBtn, isLoading && styles.sendBtnDisabled]}
+                  onPress={() => {
+                    void handleSend();
+                  }}
+                  disabled={isLoading}
+                  accessibilityLabel="Kirim pertanyaan"
+                >
+                  <Ionicons name="send" size={18} color="#FFFFFF" />
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.micBtn, isLoading && styles.sendBtnDisabled]}
+                  onPress={handleMicPress}
+                  disabled={isLoading}
+                  accessibilityLabel="Tanya dengan suara"
+                >
+                  <Ionicons name="mic" size={19} color="#FFFFFF" />
+                </TouchableOpacity>
+              )}
+            </>
           )}
         </View>
       </KeyboardAvoidingView>
@@ -577,52 +600,56 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingBottom: 16,
   },
-  typingBar: {
+  interimBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    gap: 8,
-  },
-  typingText: {
-    fontSize: 12,
-    color: COLORS.textSecondary,
-    fontStyle: 'italic',
-  },
-  listeningBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: COLORS.dangerSoft,
+    backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 14,
     paddingVertical: 7,
-    gap: 8,
+    gap: 7,
     borderTopWidth: 1,
-    borderTopColor: '#FECACA',
+    borderTopColor: '#BFDBFE',
   },
-  listeningDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: COLORS.danger,
+  interimText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: COLORS.primaryDark,
+    fontStyle: 'italic',
   },
-  listeningText: {
+  voicePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 44,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 22,
+    paddingHorizontal: 6,
+    gap: 6,
+  },
+  voiceCancelBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  voiceTimer: {
     fontSize: 12,
     fontWeight: '600',
-    color: COLORS.danger,
-    flex: 1,
+    color: COLORS.primaryDark,
+    fontVariant: ['tabular-nums'],
+    paddingRight: 2,
   },
-  cancelVoiceBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-  },
-  cancelVoiceText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: COLORS.danger,
+  voiceSendBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   inputBar: {
     flexDirection: 'row',
@@ -654,9 +681,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#0284C7',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  micBtnActive: {
-    backgroundColor: COLORS.danger,
   },
   sendBtn: {
     width: 42,
