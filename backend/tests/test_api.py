@@ -286,6 +286,29 @@ class ChatbotApiTestCase(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(body["intent"], "fallback")
                 self.assertTrue(body["is_fallback"])
 
+    async def test_medium_noisy_voice_queries(self) -> None:
+        cases = [
+            (
+                "kemarin kan saya berpergian ke luar kota dan berpergian STNK saya jatuh dan hilang bagaimana ya",
+                "stnk_hilang",
+            ),
+            (
+                "kemarin saya habis dari luar kota terus pas pulang dompet sama stnk saya hilang gimana",
+                "stnk_hilang",
+            ),
+            (
+                "kemarin teman saya bilang pajak motor saya telat bayar gimana cara cek dendanya",
+                "cek_pajak_dan_biaya",
+            ),
+        ]
+        for query, expected_intent in cases:
+            with self.subTest(query=query[:45]):
+                resp = await self.client.post("/api/chat", json={"message": query})
+                self.assertEqual(resp.status_code, 200)
+                body = resp.json()
+                self.assertEqual(body["intent"], expected_intent)
+                self.assertFalse(body["is_fallback"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

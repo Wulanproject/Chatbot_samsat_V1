@@ -136,11 +136,12 @@ class IntentClassifier:
 
     @staticmethod
     def compute_data_hash(dataset_path: Path, slang_dict_path: Path) -> str:
-        """Computes a combined SHA-256 digest of the intent dataset and slang dictionary."""
+        """Computes a cross-platform (LF-normalized) SHA-256 digest of the dataset and slang dict."""
         hasher = hashlib.sha256()
         for path in (dataset_path, slang_dict_path):
             if path.exists():
-                hasher.update(path.read_bytes())
+                normalized = path.read_text(encoding="utf-8").replace("\r\n", "\n")
+                hasher.update(normalized.encode("utf-8"))
             hasher.update(b"\x00")
         return hasher.hexdigest()
 
@@ -460,6 +461,66 @@ class IntentClassifier:
             preprocessing=prep,
         )
 
+    def _rescue_medium_query(
+        self,
+        tokens: List[str],
+        vocab: Optional[Dict[str, int]],
+        full_top_intent: Optional[str],
+        prep: PreprocessingResult,
+    ) -> Optional[PredictionResult]:
+        """Slides 4- and 5-token windows on noisy medium-length (6-10 token) queries."""
+        if len(tokens) < 6:
+            return None
+
+        stripped = self._strip_leading_openers(tokens)
+        candidates: List[Dict[str, Any]] = []
+
+        for win_size, min_matched, min_cov, min_conf in (
+            (4, 3, 0.75, 0.50),
+            (5, 3, 0.60, 0.48),
+        ):
+            if len(stripped) < win_size:
+                continue
+            for start in range(0, len(stripped) - win_size + 1):
+                win_toks = stripped[start : start + win_size]
+                sc = self._score_span(
+                    " ".join(win_toks),
+                    vocab,
+                    is_question_focus=(start + win_size >= len(stripped)),
+                )
+                if (
+                    sc is not None
+                    and sc["intent"] not in self.CONVERSATIONAL_INTENTS
+                    and sc["matched"] >= min_matched
+                    and sc["cov"] >= min_cov
+                    and sc["conf"] >= min_conf
+                ):
+                    candidates.append(sc)
+
+        if not candidates:
+            return None
+
+        def rank_score(item: Dict[str, Any]) -> float:
+            score = float(item["conf"])
+            if item["is_question_focus"]:
+                score += 0.05
+            if full_top_intent and item["intent"] == full_top_intent:
+                score += 0.05
+            return score
+
+        best = max(candidates, key=rank_score)
+        best_intent = str(best["intent"])
+        intent_info = self.intents_map.get(best_intent, {})
+        return PredictionResult(
+            intent=best_intent,
+            label=intent_info.get("label", best_intent),
+            confidence=round(float(best["conf"]), 4),
+            is_fallback=False,
+            response=intent_info.get("response", self.DEFAULT_FALLBACK_RESPONSE),
+            top_predictions=self._build_top_predictions(best["probs"]),
+            preprocessing=prep,
+        )
+
     def predict(self, text: str) -> PredictionResult:
         if self.pipeline is None:
             raise RuntimeError(
@@ -528,6 +589,9 @@ class IntentClassifier:
             matched_tokens = sum(1 for tok in target_tokens if tok in vocab)
             vocab_coverage = matched_tokens / len(target_tokens)
             if vocab_coverage < self.min_vocab_coverage:
+                rescued = self._rescue_medium_query(full_tokens, vocab, None, prep)
+                if rescued is not None:
+                    return rescued
                 return PredictionResult(
                     intent="fallback",
                     label="Di Luar Cakupan / Tidak Dikenali",
@@ -555,6 +619,16 @@ class IntentClassifier:
         )
 
         is_fallback = best_confidence < effective_threshold
+        if is_fallback or best_intent in self.CONVERSATIONAL_INTENTS:
+            full_hint = (
+                best_intent
+                if (best_intent not in self.CONVERSATIONAL_INTENTS and not zero_word_overlap)
+                else None
+            )
+            rescued = self._rescue_medium_query(full_tokens, vocab, full_hint, prep)
+            if rescued is not None:
+                return rescued
+
         if is_fallback:
             return PredictionResult(
                 intent="fallback",

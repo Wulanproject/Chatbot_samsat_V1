@@ -4,7 +4,7 @@
   "use_char_ngrams": true,
   "confidence_threshold": 0.35,
   "min_vocab_coverage": 0.45,
-  "data_hash": "7b904cdb8a31867dede2670b41f028515171b04c5d9fc114db0d0a5d4c936028",
+  "data_hash": "4539e53d3cbf23cc2b570c4c6da394b0a5dcb313a827e4c75704ade9e0f4c290",
   "raw_samples": 424,
   "unique_samples": 411,
   "duplicates_removed": 13,
@@ -40,7 +40,7 @@
   "oos_rejection_rate": 0.9333,
   "oos_evaluation": {
     "threshold": 0.35,
-    "in_scope_accuracy_with_fallback": 0.7711,
+    "in_scope_accuracy_with_fallback": 0.7952,
     "oos_rejection_rate": 0.9333,
     "oos_rejected": 14,
     "oos_total": 15,
@@ -50,7 +50,7 @@
     "sweep": [
       {
         "threshold": 0.35,
-        "in_scope_accuracy_with_fallback": 0.7711,
+        "in_scope_accuracy_with_fallback": 0.7952,
         "oos_rejection_rate": 0.9333,
         "oos_rejected": 14,
         "oos_total": 15,
@@ -60,7 +60,7 @@
       },
       {
         "threshold": 0.4,
-        "in_scope_accuracy_with_fallback": 0.747,
+        "in_scope_accuracy_with_fallback": 0.7831,
         "oos_rejection_rate": 0.9333,
         "oos_rejected": 14,
         "oos_total": 15,
